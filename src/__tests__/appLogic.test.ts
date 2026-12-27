@@ -1,0 +1,292 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+
+import { BITE_PROTOCOL_STEPS } from '../data/biteProtocol.ts';
+import {
+  BLOCK_TEMPLATES,
+  createDefaultDogProfile,
+  VOCABULARY_GUIDE,
+} from '../data/curriculum.ts';
+import { createSQLiteRepository, type SQLiteAdapter } from '../db/sqliteCore.ts';
+import type { SessionLog } from '../types/models.ts';
+import {
+  computeCommandConfidence,
+  computeDailyBiteTrend,
+  computeDaySummary,
+  computeWeekMatrix,
+} from '../utils/analytics.ts';
+import {
+  addDaysISO,
+  calculateAgeInWeeks,
+  formatClockMMSS,
+  getWeekStartISO,
+} from '../utils/dates.ts';
+import {
+  createDrillTimerState,
+  extendTimerSeconds,
+  getActualElapsedSeconds,
+  getRemainingSeconds,
+  isDrillFinished,
+  pauseTimer,
+  settleTimerAtNow,
+  startTimer,
+} from '../utils/timerMath.ts';
+
+function wrapNodeSQLite(db: DatabaseSync): SQLiteAdapter {
+  return {
+    async execAsync(source: string) {
+      db.exec(source);
+    },
+    async runAsync(source: string, ...params: unknown[]) {
+      const stmt = db.prepare(source);
+      return stmt.run(...(params as (string | number | null)[]));
+    },
+    async getFirstAsync<T>(source: string, ...params: unknown[]) {
+      const stmt = db.prepare(source);
+      const row = stmt.get(...(params as (string | number | null)[]));
+      return (row as T | undefined) ?? null;
+    },
+    async getAllAsync<T>(source: string, ...params: unknown[]) {
+      const stmt = db.prepare(source);
+      return stmt.all(...(params as (string | number | null)[])) as T[];
+    },
+    async withTransactionAsync(task: () => Promise<void>) {
+      db.exec('BEGIN');
+      try {
+        await task();
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+  };
+}
+
+describe('Curriculum & Default Bo Profile', () => {
+  it('seeds exactly 4x15-minute blocks totaling 60 minutes with 2 hard-capped Boring Hands drills', () => {
+    assert.equal(BLOCK_TEMPLATES.length, 4);
+    const totalSeconds = BLOCK_TEMPLATES.reduce(
+      (sum, b) => sum + b.drills.reduce((ds, d) => ds + d.durationSeconds, 0),
+      0
+    );
+    assert.equal(totalSeconds, 3600);
+
+    const hardCapped = BLOCK_TEMPLATES.flatMap((b) => b.drills).filter(
+      (d) => d.hardCapEnforced
+    );
+    assert.equal(hardCapped.length, 2);
+    assert.ok(hardCapped.every((d) => d.title.includes('Boring Hands')));
+    assert.equal(VOCABULARY_GUIDE.length, 8);
+    assert.equal(BITE_PROTOCOL_STEPS.length, 6);
+  });
+
+  it('defaults Bo profile to 13 weeks old', () => {
+    const ref = new Date(2026, 11, 27, 12, 0, 0);
+    const bo = createDefaultDogProfile(ref);
+    assert.equal(bo.name, 'Bo');
+    const age = calculateAgeInWeeks(bo.birthDateISO, '2026-12-27');
+    assert.equal(age.weeks, 13);
+    assert.equal(age.remainingDays, 0);
+  });
+});
+
+describe('Timestamp Timer Math & Strict 5:00 Boring Hands Cap', () => {
+  it('maintains exact accuracy across background jumps and pauses without relying on interval ticks', () => {
+    let state = createDrillTimerState(300, false);
+    const t0 = 1_700_000_000_000;
+
+    state = startTimer(state, t0);
+    // Simulate phone going to background for 2m 15s (135,000 ms) with zero JS ticks
+    const tBackgroundReturn = t0 + 135_000;
+    assert.equal(getRemainingSeconds(state, tBackgroundReturn), 165);
+    assert.equal(formatClockMMSS(getRemainingSeconds(state, tBackgroundReturn)), '02:45');
+
+    // Pause for 40s
+    state = pauseTimer(state, tBackgroundReturn);
+    const tResume = tBackgroundReturn + 40_000;
+    assert.equal(getRemainingSeconds(state, tResume), 165);
+
+    // Resume and jump another 165s to finish exactly at 00:00
+    state = startTimer(state, tResume);
+    const tEnd = tResume + 165_000;
+    assert.equal(getRemainingSeconds(state, tEnd), 0);
+    assert.equal(isDrillFinished(state, tEnd), true);
+    assert.equal(getActualElapsedSeconds(state, tEnd), 300);
+  });
+
+  it('hard-locks Boring Hands at 05:00 and blocks extension or restart', () => {
+    let state = createDrillTimerState(300, true);
+    const t0 = 2_000_000_000_000;
+    state = startTimer(state, t0);
+
+    // Jump 6 minutes (past 5:00 cap)
+    const tPastCap = t0 + 360_000;
+    assert.equal(getRemainingSeconds(state, tPastCap), 0);
+    assert.equal(getActualElapsedSeconds(state, tPastCap), 300);
+
+    state = settleTimerAtNow(state, tPastCap);
+    assert.equal(state.lockedByHardCap, true);
+    assert.equal(state.runningSinceMs, null);
+
+    // Attempt to restart or extend must be strictly refused
+    const afterRestartAttempt = startTimer(state, tPastCap + 5_000);
+    assert.equal(afterRestartAttempt.runningSinceMs, null);
+    assert.equal(afterRestartAttempt.lockedByHardCap, true);
+
+    const afterExtendAttempt = extendTimerSeconds(state, 60);
+    assert.equal(afterExtendAttempt.durationSeconds, 300);
+  });
+});
+
+describe('SQLite Persistence Across Restarts', () => {
+  it('persists SessionLogs, DrillLogs, and WeeklyNotes to real SQLite file and reloads cleanly', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bo-trainer-db-'));
+    const dbPath = path.join(tmpDir, 'test_bo.db');
+
+    const sampleSession: SessionLog = {
+      id: 'sess-morning-1',
+      dateISO: '2026-12-27',
+      blockTemplateId: 'block-morning',
+      slot: 'morning',
+      startedAtISO: '2026-12-27T07:30:00.000Z',
+      endedAtISO: '2026-12-27T07:45:00.000Z',
+      endedEarlyOvertired: false,
+      mood: 'calm',
+      notes: 'Great focus on Place',
+      drillLogs: [
+        {
+          drillTemplateId: 'morning-d1',
+          actualSeconds: 300,
+          cleanReps: 14,
+          biteRedirects: 1,
+          completed: true,
+        },
+        {
+          drillTemplateId: 'morning-d2',
+          actualSeconds: 300,
+          cleanReps: 10,
+          biteRedirects: 0,
+          completed: true,
+        },
+        {
+          drillTemplateId: 'morning-d3',
+          actualSeconds: 300,
+          cleanReps: 8,
+          biteRedirects: 0,
+          completed: true,
+        },
+      ],
+    };
+
+    try {
+      // First "app launch": write session & weekly note, then close DB
+      const db1 = new DatabaseSync(dbPath);
+      const repo1 = createSQLiteRepository(async () => wrapNodeSQLite(db1));
+      await repo1.saveSessionLog(sampleSession);
+      await repo1.saveWeeklyNote({
+        weekStartISO: '2026-12-21',
+        note: 'Bo held Place for 10s cleanly!',
+        updatedAtISO: '2026-12-27T18:00:00.000Z',
+      });
+      db1.close();
+
+      // Second "app launch": reopen fresh SQLite connection and verify survival
+      const db2 = new DatabaseSync(dbPath);
+      const repo2 = createSQLiteRepository(async () => wrapNodeSQLite(db2));
+      const all = await repo2.getAllSessionLogs();
+      assert.equal(all.length, 1);
+      assert.equal(all[0].id, 'sess-morning-1');
+      assert.equal(all[0].drillLogs.length, 3);
+      assert.equal(all[0].drillLogs[0].cleanReps, 14);
+      assert.equal(all[0].notes, 'Great focus on Place');
+
+      const notes = await repo2.getAllWeeklyNotes();
+      assert.equal(notes.length, 1);
+      assert.equal(notes[0].note, 'Bo held Place for 10s cleanly!');
+
+      // Verify analytics calculations over loaded data
+      const daySummary = computeDaySummary(all, '2026-12-27');
+      assert.equal(daySummary.completedBlocksCount, 1);
+      assert.equal(daySummary.totalMinutes, 15);
+      assert.equal(daySummary.totalCleanReps, 32);
+      assert.equal(daySummary.totalBiteRedirects, 1);
+
+      const weekStart = getWeekStartISO('2026-12-27');
+      assert.equal(weekStart, '2026-12-21');
+      const matrix = computeWeekMatrix(all, weekStart, '2026-12-27');
+      const sunday = matrix.find((d) => d.dateISO === '2026-12-27');
+      assert.equal(sunday?.slots.morning, 'completed');
+      assert.equal(sunday?.filledDots, 1);
+
+      const biteTrend = computeDailyBiteTrend(all, weekStart, '2026-12-27');
+      const sundayBites = biteTrend.find((d) => d.dateISO === '2026-12-27');
+      assert.equal(sundayBites?.biteRedirects, 1);
+      assert.equal(sundayBites?.overtiredEnds, 0);
+
+      const confidence = computeCommandConfidence(all, weekStart);
+      const sitStat = confidence.find((c) => c.command === 'Sit');
+      assert.ok((sitStat?.confidenceScore ?? 0) > 40);
+
+      // Verify early-ended session with untouched Drill 3 does NOT credit Crate and credits 1 min partial
+      const partialEarlySession: SessionLog = {
+        id: 'sess-midday-early',
+        dateISO: '2026-12-27',
+        blockTemplateId: 'block-midday',
+        slot: 'midday',
+        startedAtISO: '2026-12-27T12:00:00.000Z',
+        endedAtISO: '2026-12-27T12:00:10.000Z',
+        endedEarlyOvertired: true,
+        mood: 'overtired',
+        drillLogs: [
+          {
+            drillTemplateId: 'midday-d1',
+            actualSeconds: 10,
+            cleanReps: 2,
+            biteRedirects: 1,
+            completed: false,
+          },
+          {
+            drillTemplateId: 'midday-d2',
+            actualSeconds: 0,
+            cleanReps: 0,
+            biteRedirects: 0,
+            completed: false,
+          },
+          {
+            drillTemplateId: 'midday-d3',
+            actualSeconds: 0,
+            cleanReps: 0,
+            biteRedirects: 0,
+            completed: false,
+          },
+        ],
+      };
+      const partialDaySummary = computeDaySummary([partialEarlySession], '2026-12-27');
+      assert.equal(partialDaySummary.totalMinutes, 1);
+      assert.equal(partialDaySummary.blockStatuses.midday, 'partial');
+
+      const partialConf = computeCommandConfidence([partialEarlySession], weekStart);
+      const crateConf = partialConf.find((c) => c.command === 'Crate');
+      assert.equal(crateConf?.sessionsLogged, 0);
+      assert.equal(crateConf?.trendLabel, 'No Data');
+
+      // Verify delete cascades cleanly
+      await repo2.deleteSessionLog('sess-morning-1');
+      const afterDelete = await repo2.getAllSessionLogs();
+      assert.equal(afterDelete.length, 0);
+      const rangeAfterDelete = await repo2.getSessionLogsByDateRange(
+        weekStart,
+        addDaysISO(weekStart, 6)
+      );
+      assert.equal(rangeAfterDelete.length, 0);
+      db2.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
