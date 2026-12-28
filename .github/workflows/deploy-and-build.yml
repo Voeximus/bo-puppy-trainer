@@ -95,20 +95,20 @@ jobs:
           ls -lh "$APK_PATH"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose "$APK_PATH"
-          cp "$APK_PATH" Bo-Puppy-Trainer.apk
+          cp "$APK_PATH" BoBo-Puppy-Trainer.apk
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bo-Puppy-Trainer-APK
-          path: Bo-Puppy-Trainer.apk
+          name: BoBo-Puppy-Trainer-APK
+          path: BoBo-Puppy-Trainer.apk
 
       - name: Publish direct download link to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" Bo-Puppy-Trainer.apk \
-            --title "Bo's Puppy Trainer $TAG" \
-            --notes "Standalone offline Android APK for Bo's Puppy Trainer (1-hour daily routine, 6-step bite protocol, SQLite persistence, offline audio chimes). Download **Bo-Puppy-Trainer.apk** directly on your Android phone to install." \
+          gh release create "$TAG" BoBo-Puppy-Trainer.apk \
+            --title "BoBo's Puppy Trainer $TAG" \
+            --notes "Standalone offline Android APK for BoBo's Puppy Trainer (1-hour daily routine, 6-step bite protocol, SQLite persistence, offline audio chimes). Download **BoBo-Puppy-Trainer.apk** directly on your Android phone to install." \
             --latest

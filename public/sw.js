@@ -1,4 +1,4 @@
-// Offline-first Service Worker for Bo's Puppy Trainer
+// Offline-first Service Worker for BoBo's Puppy Trainer
 // PRECACHE_ASSETS and CACHE_NAME are stamped automatically during `npm run build:pwa`.
 const CACHE_NAME = 'bo-puppy-trainer-v1';
 const PRECACHE_ASSETS = [

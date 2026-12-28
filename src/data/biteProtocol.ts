@@ -4,7 +4,7 @@ export const BITE_PROTOCOL_STEPS: BiteProtocolStep[] = [
   {
     step: 1,
     headline: 'Keep house leash on at all times',
-    detail: 'Whenever Bo is out of the crate, a lightweight drag leash stays clipped to his flat collar so you never need to grab him with your hands.',
+    detail: 'Whenever BoBo is out of the crate, a lightweight drag leash stays clipped to his flat collar so you never need to grab him with your hands.',
   },
   {
     step: 2,
@@ -14,13 +14,13 @@ export const BITE_PROTOCOL_STEPS: BiteProtocolStep[] = [
   {
     step: 3,
     headline: 'Hold leash 1 ft from collar with steady pressure away',
-    detail: 'Guide Bo calmly away from your body using steady tension on the leash — NEVER push, poke, or pry him off with your hands.',
+    detail: 'Guide BoBo calmly away from your body using steady tension on the leash — NEVER push, poke, or pry him off with your hands.',
     criticalRule: 'Hands off — leash creates neutral space.',
   },
   {
     step: 4,
     headline: 'Release tension the instant he relaxes',
-    detail: 'The split-second Bo stops pulling forward, drops his weight, or softens his body, go immediately slack on the leash.',
+    detail: 'The split-second BoBo stops pulling forward, drops his weight, or softens his body, go immediately slack on the leash.',
   },
   {
     step: 5,
@@ -31,7 +31,7 @@ export const BITE_PROTOCOL_STEPS: BiteProtocolStep[] = [
   {
     step: 6,
     headline: 'Repeat if he re-engages — or crate if overtired',
-    detail: 'Stay patient and repeat Steps 2–5 if Bo tries again. If he keeps lunging or cannot settle, stop the session immediately and put him in the crate for a nap.',
+    detail: 'Stay patient and repeat Steps 2–5 if BoBo tries again. If he keeps lunging or cannot settle, stop the session immediately and put him in the crate for a nap.',
     criticalRule: 'Persistent lunging = overtired puppy.',
   },
 ];

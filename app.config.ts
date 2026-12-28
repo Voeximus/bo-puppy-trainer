@@ -6,7 +6,7 @@ const normalizedBaseUrl =
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: "Bo's Puppy Trainer",
+  name: "BoBo's Puppy Trainer",
   slug: 'bo-puppy-trainer',
   version: '1.0.0',
   orientation: 'portrait',

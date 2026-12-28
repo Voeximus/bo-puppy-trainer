@@ -27,7 +27,7 @@ During training, one hand holds the house leash or treats. Every active screen m
 
 ### 3.1 Today Dashboard (Home Tab)
 
-* **Daily Progress Header:** Circular progress indicator showing `0 / 60 min` and `0 / 4 blocks` completed today, plus Bo's auto-calculated age in weeks.
+* **Daily Progress Header:** Circular progress indicator showing `0 / 60 min` and `0 / 4 blocks` completed today, plus BoBo's auto-calculated age in weeks.
 * **4 Daily Training Block Cards:** Ordered chronologically (Morning, Midday, Afternoon, Evening) with meal tags (Breakfast / Dinner), completion state, and a primary **Start Block** button.
 * **7-Day Week Strip:** Compact Mon–Sun calendar bar showing daily block completion dots (0–4 filled dots per day) so the user can see weekly consistency at a glance.
 * **Persistent Quick-Action FAB ("Bite Protocol"):** Accessible from any screen in 1 tap to open the 6-step leash intervention overlay.
@@ -71,7 +71,7 @@ Each block runs as a structured **3 × 5-minute** interval sequence:
 
 ### 3.6 Dog Profile & Schedule Settings (Settings Tab)
 
-* **Profile:** Dog name (pre-populated with **Bo**), birthdate (defaulted for 13 weeks old), breed/notes.
+* **Profile:** Dog name (pre-populated with **BoBo**), birthdate (defaulted for 13 weeks old), breed/notes.
 * **Schedule & Notifications:** Configurable times for the 4 daily blocks plus optional **3-in / 3-out crate nap & potty cycle** local reminders.
 * **Audio / Haptics Toggle:** Independently toggle interval chimes, voice-free haptic taps, and screen keep-awake.
 
@@ -85,7 +85,7 @@ export type SessionMood = 'calm' | 'distracted' | 'overtired';
 
 export interface DogProfile {
   id: string;
-  name: string;               // Default: "Bo"
+  name: string;               // Default: "BoBo"
   birthDateISO: string;       // Used to auto-display age in weeks
   blockReminderTimes: Record<BlockSlot, string>; // "HH:mm"
   enableCrateCycleReminders: boolean;
@@ -144,7 +144,7 @@ puppy-trainer/
 │   │   ├── index.tsx          # Today Dashboard + 4 Block Cards + Week Strip
 │   │   ├── week.tsx           # 7-Day Matrix, Bite Trends, Command Progress
 │   │   ├── guide.tsx          # Vocabulary Table, Crate Rules, Chew Guide
-│   │   └── settings.tsx       # Bo's Profile, Reminders, Audio/Haptics
+│   │   └── settings.tsx       # BoBo's Profile, Reminders, Audio/Haptics
 │   ├── session/
 │   │   └── [blockId].tsx      # Guided 15-min Timer Runner (3x5 min)
 │   └── _layout.tsx            # Root layout + Global Bite Protocol Modal
@@ -173,7 +173,7 @@ puppy-trainer/
 
 Execute and verify in this order:
 
-1. **Phase 1 — Scaffold & Data Layer:** Initialize Expo TypeScript project with Expo Router, Zustand, and `expo-sqlite`. Seed `curriculum.ts` with all four 15-minute blocks, the marker vocabulary, and the 6-step bite protocol. Pre-populate profile for **Bo**.
+1. **Phase 1 — Scaffold & Data Layer:** Initialize Expo TypeScript project with Expo Router, Zustand, and `expo-sqlite`. Seed `curriculum.ts` with all four 15-minute blocks, the marker vocabulary, and the 6-step bite protocol. Pre-populate profile for **BoBo**.
 2. **Phase 2 — Today Dashboard & Session Runner:** Build the Today tab (60-minute ring, 4 block cards, 7-day mini strip) and the `[blockId].tsx` timer runner with 3×5-minute transitions, hard 5:00 cap on *"Boring Hands"*, `expo-keep-awake`, haptics, and "Overtired → End & Crate" handling.
 3. **Phase 3 — Bite Protocol Overlay & Guide Tab:** Implement the globally accessible 1-tap Bite Protocol modal and the Guide tab covering markers, crate thresholds, and chews.
 4. **Phase 4 — Weekly Analytics & Notifications:** Build the 7-day completion matrix, weekly bite-redirect chart, command confidence breakdown, and local notification scheduling in Settings.

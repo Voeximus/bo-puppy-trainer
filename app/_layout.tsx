@@ -66,7 +66,7 @@ export default function RootLayout() {
         >
           <ActivityIndicator size="large" color={LightPalette.accentForest} />
           <Text style={[styles.loadingText, { color: LightPalette.inkMuted }]}>
-            Preparing Bo’s Routine…
+            Preparing BoBo’s Routine…
           </Text>
         </View>
       </SafeAreaProvider>

@@ -5,7 +5,7 @@ export type ThemeMode = 'light' | 'dark';
 
 export interface DogProfile {
   id: string;
-  name: string; // Default: "Bo"
+  name: string; // Default: "BoBo"
   birthDateISO: string; // "YYYY-MM-DD", used to auto-display age in weeks
   breedNotes?: string;
   blockReminderTimes: Record<BlockSlot, string>; // "HH:mm"

@@ -99,11 +99,11 @@ export function InstallAppCard({
         </View>
         <View style={styles.textWrap}>
           <Text style={[styles.title, { color: palette.accentForestInk }]}>
-            Install Bo’s App on Your Phone
+            Install BoBo’s App on Your Phone
           </Text>
           <Text style={[styles.subtitle, { color: palette.inkBody }]}>
             {deferredPrompt
-              ? 'One tap adds Bo Trainer to your Home Screen — works 100% offline.'
+              ? 'One tap adds BoBo Trainer to your Home Screen — works 100% offline.'
               : isIOS
                 ? 'In Safari: tap Share (↑) at the bottom, then “Add to Home Screen” for a full-screen offline app.'
                 : 'Add to your Home Screen for full-screen offline use, or grab the direct Android APK.'}
@@ -131,7 +131,7 @@ export function InstallAppCard({
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Install Bo Trainer app now"
+            accessibilityLabel="Install BoBo Trainer app now"
           >
             <Ionicons
               name="phone-portrait-outline"

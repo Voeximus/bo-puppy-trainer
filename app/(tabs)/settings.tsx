@@ -62,7 +62,7 @@ export default function SettingsScreen() {
   );
 
   const handleSaveProfile = async () => {
-    const cleanName = nameDraft.trim() || 'Bo';
+    const cleanName = nameDraft.trim() || 'BoBo';
     const validBirth = /^\d{4}-\d{2}-\d{2}$/.test(birthDraft.trim())
       ? birthDraft.trim()
       : profile.birthDateISO;
@@ -232,7 +232,7 @@ export default function SettingsScreen() {
                 setNameDraft(t);
                 setProfileSaved(false);
               }}
-              placeholder="Bo"
+              placeholder="BoBo"
               placeholderTextColor={palette.inkMuted}
               style={[
                 styles.input,

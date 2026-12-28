@@ -67,7 +67,7 @@ function wrapNodeSQLite(db: DatabaseSync): SQLiteAdapter {
   };
 }
 
-describe('Curriculum & Default Bo Profile', () => {
+describe('Curriculum & Default BoBo Profile', () => {
   it('seeds exactly 4x15-minute blocks totaling 60 minutes with 2 hard-capped Boring Hands drills', () => {
     assert.equal(BLOCK_TEMPLATES.length, 4);
     const totalSeconds = BLOCK_TEMPLATES.reduce(
@@ -85,10 +85,10 @@ describe('Curriculum & Default Bo Profile', () => {
     assert.equal(BITE_PROTOCOL_STEPS.length, 6);
   });
 
-  it('defaults Bo profile to 13 weeks old', () => {
+  it('defaults BoBo profile to 13 weeks old', () => {
     const ref = new Date(2026, 11, 27, 12, 0, 0);
     const bo = createDefaultDogProfile(ref);
-    assert.equal(bo.name, 'Bo');
+    assert.equal(bo.name, 'BoBo');
     const age = calculateAgeInWeeks(bo.birthDateISO, '2026-12-27');
     assert.equal(age.weeks, 13);
     assert.equal(age.remainingDays, 0);
@@ -190,7 +190,7 @@ describe('SQLite Persistence Across Restarts', () => {
       await repo1.saveSessionLog(sampleSession);
       await repo1.saveWeeklyNote({
         weekStartISO: '2026-12-21',
-        note: 'Bo held Place for 10s cleanly!',
+        note: 'BoBo held Place for 10s cleanly!',
         updatedAtISO: '2026-12-27T18:00:00.000Z',
       });
       db1.close();
@@ -207,7 +207,7 @@ describe('SQLite Persistence Across Restarts', () => {
 
       const notes = await repo2.getAllWeeklyNotes();
       assert.equal(notes.length, 1);
-      assert.equal(notes[0].note, 'Bo held Place for 10s cleanly!');
+      assert.equal(notes[0].note, 'BoBo held Place for 10s cleanly!');
 
       // Verify analytics calculations over loaded data
       const daySummary = computeDaySummary(all, '2026-12-27');

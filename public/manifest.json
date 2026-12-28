@@ -1,6 +1,6 @@
 {
-  "name": "Bo's Puppy Trainer",
-  "short_name": "Bo Trainer",
+  "name": "BoBo's Puppy Trainer",
+  "short_name": "BoBo Trainer",
   "description": "Offline-first 1-hour daily puppy training companion (4 x 15-min blocks, 6-step bite protocol, and weekly tracker).",
   "start_url": "./",
   "scope": "./",

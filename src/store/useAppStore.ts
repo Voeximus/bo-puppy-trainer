@@ -84,14 +84,22 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       ]);
       if (rawProfile) {
         const parsed = JSON.parse(rawProfile) as Partial<DogProfile>;
+        const migratedName =
+          parsed.id === 'bo-default' && parsed.name === 'Bo'
+            ? 'BoBo'
+            : parsed.name;
         profile = {
           ...profile,
           ...parsed,
+          ...(migratedName ? { name: migratedName } : {}),
           blockReminderTimes: {
             ...profile.blockReminderTimes,
             ...(parsed.blockReminderTimes ?? {}),
           },
         };
+        if (parsed.id === 'bo-default' && parsed.name === 'Bo') {
+          await persistJSON(PROFILE_STORAGE_KEY, profile);
+        }
       } else {
         await persistJSON(PROFILE_STORAGE_KEY, profile);
       }
