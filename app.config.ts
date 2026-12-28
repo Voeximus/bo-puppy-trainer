@@ -24,7 +24,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.voeximus.bopuppytrainer',
     versionCode: 1,
     adaptiveIcon: {
-      backgroundColor: '#1E6B52',
+      backgroundColor: '#1D5B43',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -44,13 +44,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         image: './assets/images/splash-icon.png',
         resizeMode: 'contain',
-        backgroundColor: '#F6F2EA',
+        backgroundColor: '#F3EFE7',
       },
     ],
     [
       'expo-notifications',
       {
-        color: '#1E6B52',
+        color: '#1D5B43',
       },
     ],
     'expo-audio',

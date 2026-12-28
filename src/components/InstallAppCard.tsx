@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -17,7 +18,11 @@ interface InstallAppCardProps {
   onDismiss?: () => void;
 }
 
-export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardProps) {
+export function InstallAppCard({
+  compact = false,
+  onDismiss,
+}: InstallAppCardProps) {
+  const { palette, cardShadow } = useTheme();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -29,14 +34,13 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
     const ua = window.navigator.userAgent || '';
-    const ios = /iPad|iPhone|iPod/.test(ua);
-    const android = /Android/i.test(ua);
-    setIsIOS(ios);
-    setIsAndroid(android);
+    setIsIOS(/iPad|iPhone|iPod/.test(ua));
+    setIsAndroid(/Android/i.test(ua));
 
     const standaloneMatch =
       window.matchMedia?.('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+      (window.navigator as unknown as { standalone?: boolean }).standalone ===
+        true;
     setIsStandalone(Boolean(standaloneMatch));
 
     const handleBeforeInstall = (event: Event) => {
@@ -57,7 +61,6 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
     };
   }, []);
 
-  // Hide inside native iOS/Android APK builds or once already installed on home screen
   if (Platform.OS !== 'web' || isStandalone || installedNow) {
     return null;
   }
@@ -73,14 +76,32 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
   };
 
   return (
-    <View style={[styles.card, compact && styles.cardCompact]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: palette.accentForestCallout },
+        compact && styles.cardCompact,
+        cardShadow,
+      ]}
+    >
       <View style={styles.topRow}>
-        <View style={styles.iconWrap}>
-          <Ionicons name="download-outline" size={20} color={Colors.white} />
+        <View
+          style={[
+            styles.iconWrap,
+            { backgroundColor: palette.accentForest },
+          ]}
+        >
+          <Ionicons
+            name="download-outline"
+            size={18}
+            color={palette.inkOnAccent}
+          />
         </View>
         <View style={styles.textWrap}>
-          <Text style={styles.title}>Install Bo’s App on Your Phone</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: palette.accentForestInk }]}>
+            Install Bo’s App on Your Phone
+          </Text>
+          <Text style={[styles.subtitle, { color: palette.inkBody }]}>
             {deferredPrompt
               ? 'One tap adds Bo Trainer to your Home Screen — works 100% offline.'
               : isIOS
@@ -95,7 +116,7 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
             accessibilityRole="button"
             accessibilityLabel="Dismiss install banner"
           >
-            <Ionicons name="close" size={18} color={Colors.inkMuted} />
+            <Ionicons name="close" size={18} color={palette.inkMuted} />
           </Pressable>
         )}
       </View>
@@ -104,12 +125,24 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
         {deferredPrompt && (
           <Pressable
             onPress={handleInstallPrompt}
-            style={({ pressed }) => [styles.installBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              { backgroundColor: palette.accentForest },
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Install Bo Trainer app now"
           >
-            <Ionicons name="phone-portrait-outline" size={18} color={Colors.white} />
-            <Text style={styles.installBtnText}>Install App Now</Text>
+            <Ionicons
+              name="phone-portrait-outline"
+              size={17}
+              color={palette.inkOnAccent}
+            />
+            <Text
+              style={[styles.actionBtnText, { color: palette.inkOnAccent }]}
+            >
+              Install App Now
+            </Text>
           </Pressable>
         )}
 
@@ -117,8 +150,13 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
           <Pressable
             onPress={() => Linking.openURL(APK_RELEASE_URL)}
             style={({ pressed }) => [
-              styles.apkBtn,
-              !deferredPrompt && isAndroid && styles.installBtn,
+              styles.actionBtn,
+              {
+                backgroundColor:
+                  !deferredPrompt && isAndroid
+                    ? palette.accentForest
+                    : palette.bgCard,
+              },
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -126,13 +164,22 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
           >
             <Ionicons
               name="logo-android"
-              size={18}
-              color={!deferredPrompt && isAndroid ? Colors.white : Colors.primaryDark}
+              size={17}
+              color={
+                !deferredPrompt && isAndroid
+                  ? palette.inkOnAccent
+                  : palette.accentForestInk
+              }
             />
             <Text
               style={[
-                styles.apkBtnText,
-                !deferredPrompt && isAndroid && styles.installBtnText,
+                styles.actionBtnText,
+                {
+                  color:
+                    !deferredPrompt && isAndroid
+                      ? palette.inkOnAccent
+                      : palette.accentForestInk,
+                },
               ]}
             >
               Android APK Download
@@ -146,16 +193,13 @@ export function InstallAppCard({ compact = false, onDismiss }: InstallAppCardPro
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
+    borderRadius: Radii.card,
     padding: Spacing.lg,
     gap: Spacing.md,
   },
   cardCompact: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
+    padding: Spacing.lg,
+    gap: Spacing.sm + 2,
   },
   topRow: {
     flexDirection: 'row',
@@ -163,10 +207,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   iconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -175,14 +218,13 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   title: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.primaryDark,
+    fontFamily: Fonts.sansBold,
+    fontSize: 14.5,
   },
   subtitle: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 13,
-    color: Colors.inkSecondary,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   dismissBtn: {
     width: 32,
@@ -196,39 +238,19 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.sm,
   },
-  installBtn: {
+  actionBtn: {
     flex: 1,
     minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: Spacing.md,
   },
-  installBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.white,
-  },
-  apkBtn: {
-    flex: 1,
-    minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: Spacing.md,
-  },
-  apkBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.primaryDark,
+  actionBtnText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13.5,
   },
   pressed: {
     opacity: 0.86,

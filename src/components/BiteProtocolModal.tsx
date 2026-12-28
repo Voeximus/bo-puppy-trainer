@@ -12,10 +12,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BITE_PROTOCOL_STEPS } from '@/src/data/biteProtocol';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import { triggerLightHaptic } from '@/src/utils/feedback';
 
 export function BiteProtocolModal() {
+  const { palette, cardShadow, dockShadow } = useTheme();
   const visible = useAppStore((s) => s.biteProtocolOpen);
   const close = useAppStore((s) => s.closeBiteProtocol);
   const profile = useAppStore((s) => s.profile);
@@ -54,32 +56,69 @@ export function BiteProtocolModal() {
       presentationStyle="pageSheet"
       onRequestClose={close}
     >
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <SafeAreaView
+        style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+        edges={['top', 'bottom']}
+      >
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <View style={styles.alertBadge}>
-              <Ionicons name="shield-checkmark" size={18} color={Colors.white} />
+            <View
+              style={[
+                styles.alertBadge,
+                { backgroundColor: palette.accentTerracottaTint },
+              ]}
+            >
+              <Ionicons
+                name="shield-checkmark"
+                size={20}
+                color={palette.accentTerracotta}
+              />
             </View>
             <View style={styles.headerTextWrap}>
-              <Text style={styles.eyebrow}>HAND-BITING INTERVENTION</Text>
-              <Text style={styles.title}>6-Step Leash Protocol</Text>
+              <Text
+                style={[
+                  styles.eyebrow,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                CALM LEASH INTERVENTION
+              </Text>
+              <Text style={[styles.title, { color: palette.inkPrimary }]}>
+                6-Step Bite Protocol
+              </Text>
             </View>
           </View>
 
           <Pressable
             onPress={close}
-            style={styles.closeBtn}
+            style={[styles.closeBtn, { backgroundColor: palette.bgSoft }]}
             accessibilityRole="button"
             accessibilityLabel="Close Bite Protocol"
           >
-            <Ionicons name="close" size={24} color={Colors.ink} />
+            <Ionicons name="close" size={22} color={palette.inkPrimary} />
           </Pressable>
         </View>
 
-        <View style={styles.mantraBar}>
-          <Ionicons name="hand-left-outline" size={18} color={Colors.dangerDark} />
-          <Text style={styles.mantraText}>
-            Stay calm & neutral. Use the house leash — never push {profile.name} with your hands.
+        <View
+          style={[
+            styles.mantraBar,
+            { backgroundColor: palette.accentTerracottaTint },
+          ]}
+        >
+          <View
+            style={[
+              styles.mantraDot,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          />
+          <Text
+            style={[
+              styles.mantraText,
+              { color: palette.accentTerracottaInk },
+            ]}
+          >
+            Stay calm and neutral. Use the house leash — never push{' '}
+            {profile.name} with your hands.
           </Text>
         </View>
 
@@ -96,7 +135,12 @@ export function BiteProtocolModal() {
                 onPress={() => toggleStep(item.step)}
                 style={({ pressed }) => [
                   styles.stepCard,
-                  checked && styles.stepCardChecked,
+                  {
+                    backgroundColor: checked
+                      ? palette.accentForestCallout
+                      : palette.bgCard,
+                  },
+                  !checked && cardShadow,
                   pressed && styles.pressed,
                 ]}
                 accessibilityRole="button"
@@ -106,50 +150,93 @@ export function BiteProtocolModal() {
                 <View
                   style={[
                     styles.stepNumCircle,
-                    checked && styles.stepNumCircleChecked,
+                    {
+                      backgroundColor: checked
+                        ? palette.accentForest
+                        : palette.accentTerracottaTint,
+                    },
                   ]}
                 >
                   {checked ? (
-                    <Ionicons name="checkmark" size={18} color={Colors.white} />
+                    <Ionicons
+                      name="checkmark"
+                      size={17}
+                      color={palette.inkOnAccent}
+                    />
                   ) : (
-                    <Text style={styles.stepNumText}>{item.step}</Text>
+                    <Text
+                      style={[
+                        styles.stepNumText,
+                        { color: palette.accentTerracottaInk },
+                      ]}
+                    >
+                      {item.step}
+                    </Text>
                   )}
                 </View>
 
                 <View style={styles.stepBody}>
-                  <Text style={styles.stepHeadline}>{item.headline}</Text>
-                  <Text style={styles.stepDetail}>{item.detail}</Text>
+                  <Text
+                    style={[
+                      styles.stepHeadline,
+                      { color: palette.inkPrimary },
+                    ]}
+                  >
+                    {item.headline}
+                  </Text>
+                  <Text style={[styles.stepDetail, { color: palette.inkBody }]}>
+                    {item.detail}
+                  </Text>
                   {item.criticalRule && (
-                    <View style={styles.criticalPill}>
-                      <Text style={styles.criticalText}>{item.criticalRule}</Text>
+                    <View
+                      style={[
+                        styles.criticalPill,
+                        { backgroundColor: palette.accentOchreTint },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.criticalText,
+                          { color: palette.accentOchreInk },
+                        ]}
+                      >
+                        {item.criticalRule}
+                      </Text>
                     </View>
                   )}
                 </View>
 
                 <Ionicons
                   name={checked ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={22}
-                  color={checked ? Colors.primary : Colors.borderStrong}
+                  size={21}
+                  color={checked ? palette.accentForest : palette.bgSubtleTrack}
                 />
               </Pressable>
             );
           })}
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View
+          style={[
+            styles.footer,
+            { backgroundColor: palette.bgCard },
+            dockShadow,
+          ]}
+        >
           {activeSessionBiteCallback && (
             <Pressable
               onPress={handleLogAndClose}
               style={({ pressed }) => [
                 styles.logRedirectBtn,
+                { backgroundColor: palette.accentTerracotta },
                 pressed && styles.pressed,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Log plus one bite redirect and return to drill"
             >
-              <Ionicons name="add-circle" size={20} color={Colors.white} />
+              <Ionicons name="add-circle" size={19} color="#FFFDF9" />
               <Text style={styles.logRedirectText}>
-                +1 Bite Redirect & Return to Drill
+                +1 Redirect & Return to Drill
               </Text>
             </Pressable>
           )}
@@ -158,7 +245,11 @@ export function BiteProtocolModal() {
             onPress={close}
             style={({ pressed }) => [
               styles.doneBtn,
-              !activeSessionBiteCallback && styles.doneBtnPrimary,
+              {
+                backgroundColor: activeSessionBiteCallback
+                  ? palette.bgSoft
+                  : palette.accentForest,
+              },
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -167,7 +258,11 @@ export function BiteProtocolModal() {
             <Text
               style={[
                 styles.doneBtnText,
-                !activeSessionBiteCallback && styles.doneBtnTextPrimary,
+                {
+                  color: activeSessionBiteCallback
+                    ? palette.inkPrimary
+                    : palette.inkOnAccent,
+                },
               ]}
             >
               Done — Back to Training
@@ -182,7 +277,6 @@ export function BiteProtocolModal() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   header: {
     flexDirection: 'row',
@@ -190,9 +284,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -201,50 +292,52 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   alertBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: Colors.danger,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTextWrap: {
     flex: 1,
+    gap: 2,
   },
   eyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
     letterSpacing: 0.9,
-    color: Colors.danger,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 22,
+    letterSpacing: -0.3,
   },
   closeBtn: {
-    width: TouchTarget.min,
-    height: TouchTarget.min,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceSoft,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mantraBar: {
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.dangerSoft,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dangerBorder,
+    gap: 10,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
   },
+  mantraDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
   mantraText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.dangerDark,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 13.5,
     lineHeight: 19,
   },
   scroll: {
@@ -258,102 +351,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.md,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    padding: Spacing.md,
+    borderRadius: Radii.card,
+    padding: Spacing.lg,
     minHeight: TouchTarget.comfortable,
   },
-  stepCardChecked: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
-  },
   stepNumCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.danger,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
-  },
-  stepNumCircleChecked: {
-    backgroundColor: Colors.primary,
+    marginTop: 1,
   },
   stepNumText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.white,
+    fontFamily: Fonts.sansBold,
+    fontSize: 14,
   },
   stepBody: {
     flex: 1,
-    gap: 4,
+    gap: 5,
   },
   stepHeadline: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
-    lineHeight: 22,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 15.5,
+    lineHeight: 21,
   },
   stepDetail: {
-    fontSize: 14,
-    color: Colors.inkSecondary,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
     lineHeight: 20,
   },
   criticalPill: {
     alignSelf: 'flex-start',
-    marginTop: 4,
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    marginTop: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
   },
   criticalText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.amberDark,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 11.5,
   },
   footer: {
+    borderTopLeftRadius: Radii.dock,
+    borderTopRightRadius: Radii.dock,
     padding: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    gap: Spacing.sm,
+    gap: 10,
   },
   logRedirectBtn: {
     minHeight: TouchTarget.primary,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.danger,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   logRedirectText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.white,
+    fontFamily: Fonts.sansBold,
+    fontSize: 15,
+    color: '#FFFDF9',
   },
   doneBtn: {
     minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceSoft,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneBtnPrimary: {
-    backgroundColor: Colors.ink,
-  },
   doneBtnText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.ink,
-  },
-  doneBtnTextPrimary: {
-    color: Colors.white,
   },
   pressed: {
     opacity: 0.85,

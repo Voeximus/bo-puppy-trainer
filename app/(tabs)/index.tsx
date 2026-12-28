@@ -10,7 +10,8 @@ import { ProgressRing } from '@/src/components/ProgressRing';
 import { WeekStrip } from '@/src/components/WeekStrip';
 import { BLOCK_TEMPLATES } from '@/src/data/curriculum';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import { computeDaySummary, computeWeekMatrix } from '@/src/utils/analytics';
 import {
   calculateAgeInWeeks,
@@ -19,6 +20,7 @@ import {
 } from '@/src/utils/dates';
 
 export default function TodayScreen() {
+  const { palette, cardShadow } = useTheme();
   const profile = useAppStore((s) => s.profile);
   const sessions = useAppStore((s) => s.sessions);
   const [hideInstallBanner, setHideInstallBanner] = React.useState(false);
@@ -58,37 +60,69 @@ export default function TodayScreen() {
   }, [daySummary.blockStatuses]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      edges={['top']}
+    >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Daily Progress Header */}
-        <View style={styles.heroCard}>
+        {/* Daily Progress Sculptural Hero Card */}
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
           <View style={styles.heroTextCol}>
-            <Text style={styles.dateEyebrow}>{todayDisplay}</Text>
-            <Text style={styles.heroName}>{profile.name}’s Daily Plan</Text>
+            <Text style={[styles.dateEyebrow, { color: palette.inkMuted }]}>
+              {todayDisplay.toUpperCase()}
+            </Text>
+            <Text style={[styles.heroName, { color: palette.inkPrimary }]}>
+              {profile.name}’s Daily Plan
+            </Text>
 
-            <View style={styles.agePill}>
-              <Ionicons name="paw" size={14} color={Colors.primaryDark} />
-              <Text style={styles.agePillText}>
+            <View
+              style={[
+                styles.agePill,
+                { backgroundColor: palette.accentForestTint },
+              ]}
+            >
+              <Ionicons
+                name="paw"
+                size={13}
+                color={palette.accentForestInk}
+              />
+              <Text
+                style={[styles.agePillText, { color: palette.accentForestInk }]}
+              >
                 {age.weeks} wks
                 {age.remainingDays > 0 ? ` ${age.remainingDays}d` : ''} old
               </Text>
             </View>
 
             <View style={styles.heroMetaList}>
-              <Text style={styles.heroMetaLine}>
-                Next up:{' '}
-                <Text style={styles.heroMetaBold}>{nextRecommendedSlot}</Text>
+              <Text style={[styles.heroMetaLine, { color: palette.inkMuted }]}>
+                Next:{' '}
+                <Text
+                  style={[styles.heroMetaBold, { color: palette.inkPrimary }]}
+                >
+                  {nextRecommendedSlot}
+                </Text>
               </Text>
-              <Text style={styles.heroMetaLine}>
+              <Text style={[styles.heroMetaLine, { color: palette.inkMuted }]}>
                 Today:{' '}
-                <Text style={styles.heroMetaBold}>
+                <Text
+                  style={[styles.heroMetaBold, { color: palette.inkPrimary }]}
+                >
                   {daySummary.totalCleanReps} reps
                 </Text>
-                {' • '}
-                <Text style={styles.heroMetaBold}>
+                {'  ·  '}
+                <Text
+                  style={[styles.heroMetaBold, { color: palette.inkPrimary }]}
+                >
                   {daySummary.totalBiteRedirects} redirects
                 </Text>
               </Text>
@@ -109,7 +143,7 @@ export default function TodayScreen() {
           onPressStrip={() => router.push('/(tabs)/week')}
         />
 
-        {/* One-tap Install Banner (shown only in browser tab, auto-hidden once installed) */}
+        {/* One-tap Install Banner (browser tab only, hidden once installed) */}
         {!hideInstallBanner && (
           <InstallAppCard
             compact
@@ -119,8 +153,12 @@ export default function TodayScreen() {
 
         {/* Section Header */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>4 × 15-Minute Training Blocks</Text>
-          <Text style={styles.sectionSub}>One-handed • 3 drills × 5 min each</Text>
+          <Text style={[styles.sectionTitle, { color: palette.inkPrimary }]}>
+            Daily Training Blocks
+          </Text>
+          <Text style={[styles.sectionSub, { color: palette.inkMuted }]}>
+            4 × 15 min · One-handed · 3 drills each
+          </Text>
         </View>
 
         {/* 4 Chronological Daily Training Block Cards */}
@@ -144,19 +182,15 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   scrollContent: {
     padding: Spacing.lg,
-    paddingBottom: 112, // Clearance above persistent Bite Protocol FAB
+    paddingBottom: 112,
     gap: Spacing.lg,
   },
   heroCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -164,65 +198,58 @@ const styles = StyleSheet.create({
   },
   heroTextCol: {
     flex: 1,
-    gap: 6,
+    gap: 7,
   },
   dateEyebrow: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.inkMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.9,
   },
   heroName: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: Colors.ink,
-    lineHeight: 28,
+    fontFamily: Fonts.serifBold,
+    fontSize: 24,
+    lineHeight: 29,
+    letterSpacing: -0.35,
   },
   agePill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
   agePillText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primaryDark,
   },
   heroMetaList: {
     marginTop: 2,
     gap: 3,
   },
   heroMetaLine: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 13,
-    color: Colors.inkSecondary,
   },
   heroMetaBold: {
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.sansSemi,
   },
   sectionHeader: {
     gap: 2,
+    paddingHorizontal: 4,
     marginBottom: -Spacing.sm,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 20,
+    letterSpacing: -0.25,
   },
   sectionSub: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
   blocksList: {
-    gap: Spacing.md,
+    gap: Spacing.md + 2,
   },
 });

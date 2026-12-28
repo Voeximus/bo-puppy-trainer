@@ -13,7 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BiteTrendChart } from '@/src/components/BiteTrendChart';
 import { WeekMatrix } from '@/src/components/WeekMatrix';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import {
   computeCommandConfidence,
   computeDailyBiteTrend,
@@ -28,6 +29,7 @@ import {
 import { triggerLightHaptic, triggerSuccessHaptic } from '@/src/utils/feedback';
 
 export default function WeekScreen() {
+  const { palette, cardShadow } = useTheme();
   const sessions = useAppStore((s) => s.sessions);
   const weeklyNotes = useAppStore((s) => s.weeklyNotes);
   const saveWeeklyNote = useAppStore((s) => s.saveWeeklyNote);
@@ -71,38 +73,56 @@ export default function WeekScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      edges={['top']}
+    >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.pageTitle}>Weekly Review</Text>
-          <Text style={styles.pageSub}>
-            Consistency, command confidence, and bite-control progress for {profile.name}.
+          <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
+            Weekly Review
+          </Text>
+          <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
+            Consistency, command confidence, and bite-control trend for{' '}
+            {profile.name}.
           </Text>
         </View>
 
         {/* Week Navigation Selector */}
-        <View style={styles.weekNavBar}>
+        <View
+          style={[
+            styles.weekNavBar,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
           <Pressable
             onPress={() => {
               triggerLightHaptic(preferences);
               setSelectedWeekStart(addDaysISO(selectedWeekStart, -7));
             }}
-            style={styles.navIconBtn}
+            style={[styles.navIconBtn, { backgroundColor: palette.bgSoft }]}
             accessibilityRole="button"
             accessibilityLabel="Previous week"
           >
-            <Ionicons name="chevron-back" size={22} color={Colors.ink} />
+            <Ionicons
+              name="chevron-back"
+              size={20}
+              color={palette.inkPrimary}
+            />
           </Pressable>
 
           <View style={styles.weekLabelWrap}>
-            <Text style={styles.weekRangeText}>
+            <Text
+              style={[styles.weekRangeText, { color: palette.inkPrimary }]}
+            >
               {formatWeekRangeLabel(selectedWeekStart)}
             </Text>
-            <Text style={styles.weekSubText}>
+            <Text style={[styles.weekSubText, { color: palette.inkMuted }]}>
               {isCurrentWeek ? 'Current Week' : 'Past Week'}
             </Text>
           </View>
@@ -114,75 +134,106 @@ export default function WeekScreen() {
               setSelectedWeekStart(addDaysISO(selectedWeekStart, 7));
             }}
             disabled={isCurrentWeek}
-            style={[styles.navIconBtn, isCurrentWeek && styles.navIconDisabled]}
+            style={[
+              styles.navIconBtn,
+              { backgroundColor: palette.bgSoft },
+              isCurrentWeek && styles.navIconDisabled,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Next week"
           >
             <Ionicons
               name="chevron-forward"
-              size={22}
-              color={isCurrentWeek ? Colors.borderStrong : Colors.ink}
+              size={20}
+              color={isCurrentWeek ? palette.inkMuted : palette.inkPrimary}
             />
           </Pressable>
         </View>
 
-        {/* 7-Day x 4-Block Matrix */}
         <WeekMatrix days={matrixDays} />
-
-        {/* Bite-Control Trend Chart */}
         <BiteTrendChart stats={biteStats} />
 
         {/* Command Confidence Tracker */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Command Confidence Tracker</Text>
-          <Text style={styles.cardSubtitle}>
-            Based on logged clean reps & session calm ratings this week
-          </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+              Command Confidence
+            </Text>
+            <Text style={[styles.cardSubtitle, { color: palette.inkMuted }]}>
+              Weighted by logged clean reps & calm session ratings
+            </Text>
+          </View>
 
           <View style={styles.cmdList}>
             {commandConfidence.map((item) => {
               const barWidth = `${item.confidenceScore}%` as const;
               const pillBg =
                 item.trendLabel === 'Strong'
-                  ? Colors.primarySoft
+                  ? palette.accentForestTint
                   : item.trendLabel === 'Steady'
-                    ? Colors.slateSoft
+                    ? palette.accentSlateTint
                     : item.trendLabel === 'Building'
-                      ? Colors.amberSoft
-                      : Colors.surfaceSoft;
+                      ? palette.accentOchreTint
+                      : palette.bgSoft;
               const pillText =
                 item.trendLabel === 'Strong'
-                  ? Colors.primaryDark
+                  ? palette.accentForestInk
                   : item.trendLabel === 'Steady'
-                    ? Colors.slate
+                    ? palette.accentSlate
                     : item.trendLabel === 'Building'
-                      ? Colors.amberDark
-                      : Colors.inkMuted;
+                      ? palette.accentOchreInk
+                      : palette.inkMuted;
 
               return (
                 <View key={item.command} style={styles.cmdRow}>
                   <View style={styles.cmdTopRow}>
                     <View style={styles.cmdNameWrap}>
-                      <Text style={styles.cmdName}>{item.command}</Text>
-                      <Text style={styles.cmdMeta}>
-                        {item.totalCleanReps} reps • {item.sessionsLogged}{' '}
+                      <Text
+                        style={[styles.cmdName, { color: palette.inkPrimary }]}
+                      >
+                        {item.command}
+                      </Text>
+                      <Text
+                        style={[styles.cmdMeta, { color: palette.inkMuted }]}
+                      >
+                        {item.totalCleanReps} reps · {item.sessionsLogged}{' '}
                         {item.sessionsLogged === 1 ? 'session' : 'sessions'}
                       </Text>
                     </View>
 
-                    <View style={[styles.trendPill, { backgroundColor: pillBg }]}>
-                      <Text style={[styles.trendPillText, { color: pillText }]}>
+                    <View
+                      style={[styles.trendPill, { backgroundColor: pillBg }]}
+                    >
+                      <Text
+                        style={[styles.trendPillText, { color: pillText }]}
+                      >
                         {item.trendLabel}
                       </Text>
                     </View>
                   </View>
 
-                  <View style={styles.barBg}>
+                  <View
+                    style={[
+                      styles.barBg,
+                      { backgroundColor: palette.bgSoft },
+                    ]}
+                  >
                     <View
                       style={[
                         styles.barFg,
-                        { width: barWidth },
-                        item.trendLabel === 'Building' && styles.barFgAmber,
+                        {
+                          width: barWidth,
+                          backgroundColor:
+                            item.trendLabel === 'Building'
+                              ? palette.accentOchre
+                              : palette.accentForest,
+                        },
                       ]}
                     />
                   </View>
@@ -193,11 +244,21 @@ export default function WeekScreen() {
         </View>
 
         {/* Weekly Notes */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Weekly Breakthroughs & Adjustments</Text>
-          <Text style={styles.cardSubtitle}>
-            Log what clicked for {profile.name} and what to adjust next week.
-          </Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+              Weekly Breakthroughs
+            </Text>
+            <Text style={[styles.cardSubtitle, { color: palette.inkMuted }]}>
+              Log what clicked for {profile.name} and what to adjust next week.
+            </Text>
+          </View>
 
           <TextInput
             value={draftNote}
@@ -206,20 +267,36 @@ export default function WeekScreen() {
               setNoteSavedToast(false);
             }}
             placeholder="e.g., Afternoon threshold drill improved! Fade Sit lure slightly faster next week."
-            placeholderTextColor={Colors.inkMuted}
+            placeholderTextColor={palette.inkMuted}
             multiline
-            style={styles.noteInput}
+            style={[
+              styles.noteInput,
+              {
+                backgroundColor: palette.bgSoft,
+                color: palette.inkPrimary,
+              },
+            ]}
           />
 
           <Pressable
             onPress={handleSaveNote}
-            style={({ pressed }) => [styles.saveNoteBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.saveNoteBtn,
+              { backgroundColor: palette.accentForest },
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Save weekly note"
           >
-            <Ionicons name="save-outline" size={18} color={Colors.white} />
-            <Text style={styles.saveNoteText}>
-              {noteSavedToast ? 'Weekly Note Saved ✓' : 'Save Weekly Note'}
+            <Ionicons
+              name={noteSavedToast ? 'checkmark-circle' : 'save-outline'}
+              size={18}
+              color={palette.inkOnAccent}
+            />
+            <Text
+              style={[styles.saveNoteText, { color: palette.inkOnAccent }]}
+            >
+              {noteSavedToast ? 'Weekly Note Saved' : 'Save Weekly Note'}
             </Text>
           </Pressable>
         </View>
@@ -231,7 +308,6 @@ export default function WeekScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   scrollContent: {
     padding: Spacing.lg,
@@ -240,74 +316,68 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     gap: 4,
+    paddingHorizontal: 4,
   },
   pageTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 28,
+    letterSpacing: -0.4,
   },
   pageSub: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.inkSecondary,
     lineHeight: 20,
   },
   weekNavBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 6,
+    borderRadius: Radii.card,
+    padding: 8,
   },
   navIconBtn: {
     width: TouchTarget.min,
     height: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.canvas,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navIconDisabled: {
-    opacity: 0.45,
+    opacity: 0.4,
   },
   weekLabelWrap: {
     alignItems: 'center',
+    gap: 2,
   },
   weekRangeText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.sansBold,
+    fontSize: 15.5,
   },
   weekSubText: {
+    fontFamily: Fonts.sansMedium,
     fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
   },
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     gap: Spacing.md,
   },
+  cardHeader: {
+    gap: 2,
+  },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifSemi,
+    fontSize: 17,
   },
   cardSubtitle: {
-    fontSize: 12,
-    color: Colors.inkMuted,
-    marginTop: -8,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
   },
   cmdList: {
     gap: Spacing.md,
   },
   cmdRow: {
-    gap: 6,
+    gap: 7,
   },
   cmdTopRow: {
     flexDirection: 'row',
@@ -320,62 +390,50 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cmdName: {
+    fontFamily: Fonts.sansBold,
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.ink,
   },
   cmdMeta: {
+    fontFamily: Fonts.sansMedium,
     fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
   },
   trendPill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: Radii.pill,
   },
   trendPillText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontFamily: Fonts.sansSemi,
+    fontSize: 11.5,
   },
   barBg: {
-    height: 8,
-    backgroundColor: Colors.surfaceSoft,
+    height: 7,
     borderRadius: 4,
     overflow: 'hidden',
   },
   barFg: {
     height: '100%',
-    backgroundColor: Colors.primary,
     borderRadius: 4,
   },
-  barFgAmber: {
-    backgroundColor: Colors.amber,
-  },
   noteInput: {
-    backgroundColor: Colors.canvas,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
+    borderRadius: Radii.inner,
+    padding: Spacing.md + 2,
     minHeight: 96,
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.ink,
     textAlignVertical: 'top',
   },
   saveNoteBtn: {
     minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   saveNoteText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.white,
   },
   pressed: {
     opacity: 0.86,

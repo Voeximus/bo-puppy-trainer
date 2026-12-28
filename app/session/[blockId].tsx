@@ -3,13 +3,16 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   AppState,
+  LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +20,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrillTimer } from '@/src/components/DrillTimer';
 import { getBlockTemplateById } from '@/src/data/curriculum';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import type { DrillLog, SessionLog, SessionMood } from '@/src/types/models';
 import { toLocalDateISO } from '@/src/utils/dates';
 import {
@@ -38,7 +42,38 @@ import {
   startTimer,
 } from '@/src/utils/timerMath';
 
+if (
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 const KEEP_AWAKE_TAG = 'puppy-training-session';
+
+const CUE_KEYWORD_REGEX =
+  /("Yes"|"No"|"Break"|"Crate"|Sit|Down|Place|Come|STRICT 5:00 CAP)/g;
+
+function renderFormattedStep(
+  text: string,
+  boldColor: string
+): React.ReactNode {
+  const parts = text.split(CUE_KEYWORD_REGEX);
+  return parts.map((part, idx) => {
+    if (CUE_KEYWORD_REGEX.test(part)) {
+      CUE_KEYWORD_REGEX.lastIndex = 0;
+      return (
+        <Text
+          key={idx}
+          style={{ fontFamily: Fonts.sansSemi, color: boldColor }}
+        >
+          {part}
+        </Text>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 export default function SessionRunnerScreen() {
   const { blockId } = useLocalSearchParams<{ blockId: string }>();
@@ -47,6 +82,7 @@ export default function SessionRunnerScreen() {
     [blockId]
   );
 
+  const { palette, cardShadow, dockShadow } = useTheme();
   const profile = useAppStore((s) => s.profile);
   const preferences = useAppStore((s) => s.preferences);
   const saveSession = useAppStore((s) => s.saveSession);
@@ -79,6 +115,11 @@ export default function SessionRunnerScreen() {
     )
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [stepsExpanded, setStepsExpanded] = useState(true);
+
+  // Tactile spring scales for Clean Rep & Redirect taps (240ms spring bounce)
+  const cleanRepScale = useRef(new Animated.Value(1)).current;
+  const redirectScale = useRef(new Animated.Value(1)).current;
 
   // Completion / Post-block wrap-up state
   const [phase, setPhase] = useState<'active' | 'summary'>('active');
@@ -87,12 +128,25 @@ export default function SessionRunnerScreen() {
   const [sessionNotes, setSessionNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Guard so completion chime fires once per drill index
   const alertedDrillIndexRef = useRef<number | null>(null);
+
+  const triggerSpringPop = useCallback((anim: Animated.Value) => {
+    anim.setValue(0.95);
+    Animated.spring(anim, {
+      toValue: 1,
+      friction: 5,
+      tension: 220,
+      useNativeDriver: true,
+    }).start();
+  }, []);
 
   // Keep screen awake during active training blocks on iOS/Android
   useEffect(() => {
-    if (Platform.OS === 'web' || !preferences.keepAwakeEnabled || phase !== 'active') {
+    if (
+      Platform.OS === 'web' ||
+      !preferences.keepAwakeEnabled ||
+      phase !== 'active'
+    ) {
       return;
     }
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
@@ -101,9 +155,10 @@ export default function SessionRunnerScreen() {
     };
   }, [preferences.keepAwakeEnabled, phase]);
 
-  // Register bite-redirect quick-log callback so the global Bite Protocol modal logs right into this drill
+  // Register bite-redirect quick-log callback so the global Bite Help modal logs directly here
   const incrementBiteRedirect = useCallback(() => {
     triggerLightHaptic(preferences);
+    triggerSpringPop(redirectScale);
     setDrillLogs((prev) =>
       prev.map((log, idx) =>
         idx === drillIndex
@@ -111,7 +166,7 @@ export default function SessionRunnerScreen() {
           : log
       )
     );
-  }, [drillIndex, preferences]);
+  }, [drillIndex, preferences, redirectScale, triggerSpringPop]);
 
   useEffect(() => {
     if (phase === 'active') {
@@ -153,7 +208,7 @@ export default function SessionRunnerScreen() {
     return () => sub.remove();
   }, [handleTickSync]);
 
-  // Fire chime + haptic the moment a drill hits 00:00 (including hard-cap lock on Boring Hands)
+  // Fire chime + haptic once when a drill hits 00:00 (including hard-cap lock on Boring Hands)
   const finished = isDrillFinished(timerState, nowMs);
   useEffect(() => {
     if (phase !== 'active' || !currentDrill || !finished) return;
@@ -176,7 +231,14 @@ export default function SessionRunnerScreen() {
   const remainingSeconds = getRemainingSeconds(timerState, nowMs);
   const progressRatio = getProgressRatio(timerState, nowMs);
   const isRunning = timerState.runningSinceMs !== null && !finished;
+  const hasStarted = timerState.accumulatedElapsedMs > 0 || isRunning;
   const currentLog = drillLogs[drillIndex];
+
+  const animateLayout = () => {
+    if (Platform.OS !== 'web') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
+  };
 
   const commitCurrentDrillSnapshot = useCallback(
     (markCompleted: boolean): DrillLog[] => {
@@ -187,7 +249,9 @@ export default function SessionRunnerScreen() {
           ? {
               ...log,
               actualSeconds: Math.max(log.actualSeconds, elapsed),
-              completed: markCompleted || elapsed >= (currentDrill?.durationSeconds ?? 300),
+              completed:
+                markCompleted ||
+                elapsed >= (currentDrill?.durationSeconds ?? 300),
             }
           : log
       );
@@ -199,13 +263,20 @@ export default function SessionRunnerScreen() {
 
   const handleToggleStartPause = () => {
     if (timerState.lockedByHardCap) {
-      // Strict 5-minute cap on Boring Hands locks restart/extension
       triggerHardCapHaptic(preferences);
       return;
     }
     const currentNow = Date.now();
     setNowMs(currentNow);
     triggerLightHaptic(preferences);
+
+    const willStart = timerState.runningSinceMs === null;
+    if (willStart && stepsExpanded) {
+      // Gently auto-collapse session steps when active handling starts
+      animateLayout();
+      setStepsExpanded(false);
+    }
+
     setTimerState((prev) =>
       prev.runningSinceMs !== null
         ? pauseTimer(prev, currentNow)
@@ -213,8 +284,15 @@ export default function SessionRunnerScreen() {
     );
   };
 
+  const handleToggleSteps = () => {
+    triggerLightHaptic(preferences);
+    animateLayout();
+    setStepsExpanded((prev) => !prev);
+  };
+
   const handleIncrementCleanRep = () => {
     triggerLightHaptic(preferences);
+    triggerSpringPop(cleanRepScale);
     setDrillLogs((prev) =>
       prev.map((log, idx) =>
         idx === drillIndex ? { ...log, cleanReps: log.cleanReps + 1 } : log
@@ -231,13 +309,17 @@ export default function SessionRunnerScreen() {
       const nextIndex = drillIndex + 1;
       const nextDrill = block.drills[nextIndex];
       alertedDrillIndexRef.current = null;
+      animateLayout();
       setDrillIndex(nextIndex);
+      setStepsExpanded(true);
       setNowMs(Date.now());
       setTimerState(
-        createDrillTimerState(nextDrill.durationSeconds, nextDrill.hardCapEnforced)
+        createDrillTimerState(
+          nextDrill.durationSeconds,
+          nextDrill.hardCapEnforced
+        )
       );
     } else {
-      // All 3 drills finished
       setDrillLogs(updatedLogs);
       setEndedEarlyOvertired(false);
       setSelectedMood('calm');
@@ -284,14 +366,23 @@ export default function SessionRunnerScreen() {
 
   if (!block || !currentDrill) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView
+        style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      >
         <View style={styles.notFoundWrap}>
-          <Text style={styles.notFoundTitle}>Training block not found</Text>
+          <Text style={[styles.notFoundTitle, { color: palette.inkPrimary }]}>
+            Training block not found
+          </Text>
           <Pressable
             onPress={() => router.back()}
-            style={styles.primaryActionBtn}
+            style={[
+              styles.saveBtn,
+              { backgroundColor: palette.accentForest, paddingHorizontal: 24 },
+            ]}
           >
-            <Text style={styles.primaryActionText}>Back to Today</Text>
+            <Text style={[styles.saveBtnText, { color: palette.inkOnAccent }]}>
+              Back to Today
+            </Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -302,157 +393,258 @@ export default function SessionRunnerScreen() {
   if (phase === 'summary') {
     const totalSeconds = drillLogs.reduce((s, d) => s + d.actualSeconds, 0);
     const totalCleanReps = drillLogs.reduce((s, d) => s + d.cleanReps, 0);
-    const totalBiteRedirects = drillLogs.reduce((s, d) => s + d.biteRedirects, 0);
+    const totalBiteRedirects = drillLogs.reduce(
+      (s, d) => s + d.biteRedirects,
+      0
+    );
     const mins = Math.floor(totalSeconds / 60);
     const secs = totalSeconds % 60;
 
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView
+        style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      >
         <ScrollView
           contentContainerStyle={styles.summaryScroll}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.summaryHeader}>
             <View
               style={[
                 styles.summaryIconBadge,
-                endedEarlyOvertired && styles.summaryIconBadgeAmber,
+                {
+                  backgroundColor: endedEarlyOvertired
+                    ? palette.accentOchreTint
+                    : palette.accentForestTint,
+                },
               ]}
             >
               <Ionicons
-                name={endedEarlyOvertired ? 'bed' : 'checkmark-done'}
-                size={28}
-                color={endedEarlyOvertired ? Colors.amberDark : Colors.primaryDark}
+                name={endedEarlyOvertired ? 'moon' : 'checkmark-done'}
+                size={26}
+                color={
+                  endedEarlyOvertired
+                    ? palette.accentOchreInk
+                    : palette.accentForest
+                }
               />
             </View>
-            <Text style={styles.summaryTitle}>
+            <Text style={[styles.summaryTitle, { color: palette.inkPrimary }]}>
               {endedEarlyOvertired
-                ? `Ended Early — Crate Nap Time`
-                : `${block.title} Complete!`}
+                ? 'Ended Early — Crate Rest'
+                : `${block.title} Complete`}
             </Text>
-            <Text style={styles.summarySubtitle}>
+            <Text style={[styles.summarySubtitle, { color: palette.inkMuted }]}>
               {endedEarlyOvertired
-                ? `Partial credit logged. Great judgment stopping before ${profile.name} escalated.`
-                : `Nice work with ${profile.name}. Pick a quick mood rating to save to your weekly tracker.`}
+                ? `Partial credit logged. Great catch stopping before ${profile.name} escalated.`
+                : `Nice calm session with ${profile.name}. Rate how he felt to save to your weekly tracker.`}
             </Text>
           </View>
 
           {endedEarlyOvertired && (
-            <View style={styles.cratePromptCard}>
-              <Text style={styles.cratePromptTitle}>Immediate Crate Nap Protocol</Text>
-              <Text style={styles.cratePromptBody}>
-                1. Keep the house leash on and walk {profile.name} calmly to the crate.{'\n'}
-                2. Offer a safe chew or frozen Kong inside — zero scolding.{'\n'}
-                3. Let {profile.name} sleep deeply; overtired puppies bite hardest.
+            <View
+              style={[
+                styles.cratePromptCard,
+                { backgroundColor: palette.accentOchreTint },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cratePromptTitle,
+                  { color: palette.accentOchreInk },
+                ]}
+              >
+                Immediate Crate Nap Protocol
+              </Text>
+              <Text
+                style={[styles.cratePromptBody, { color: palette.inkBody }]}
+              >
+                1. Keep the house leash on and walk {profile.name} calmly to the
+                crate.{'\n'}
+                2. Offer a safe chew or frozen Kong inside — zero scolding.
+                {'\n'}
+                3. Let {profile.name} sleep deeply; overtired puppies bite
+                hardest.
               </Text>
             </View>
           )}
 
-          <View style={styles.statsRow}>
+          <View
+            style={[
+              styles.statsCard,
+              { backgroundColor: palette.bgCard },
+              cardShadow,
+            ]}
+          >
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>
+              <Text style={[styles.statValue, { color: palette.inkPrimary }]}>
                 {mins}:{String(secs).padStart(2, '0')}
               </Text>
-              <Text style={styles.statLabel}>Trained</Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>
+                Trained
+              </Text>
             </View>
+            <View
+              style={[
+                styles.statDivider,
+                { backgroundColor: palette.hairline },
+              ]}
+            />
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>{totalCleanReps}</Text>
-              <Text style={styles.statLabel}>Clean Reps</Text>
+              <Text style={[styles.statValue, { color: palette.accentForest }]}>
+                {totalCleanReps}
+              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>
+                Clean Reps
+              </Text>
             </View>
+            <View
+              style={[
+                styles.statDivider,
+                { backgroundColor: palette.hairline },
+              ]}
+            />
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>{totalBiteRedirects}</Text>
-              <Text style={styles.statLabel}>Redirects</Text>
+              <Text
+                style={[
+                  styles.statValue,
+                  {
+                    color:
+                      totalBiteRedirects > 0
+                        ? palette.accentTerracottaInk
+                        : palette.inkPrimary,
+                  },
+                ]}
+              >
+                {totalBiteRedirects}
+              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>
+                Redirects
+              </Text>
             </View>
           </View>
 
-          <Text style={styles.sectionHeading}>How was {profile.name}?</Text>
-          <View style={styles.moodRow}>
-            {(
-              [
-                {
-                  key: 'calm',
-                  label: 'Calm',
-                  icon: 'leaf-outline',
-                  desc: 'Focused & responsive',
-                },
-                {
-                  key: 'distracted',
-                  label: 'Distracted',
-                  icon: 'eye-outline',
-                  desc: 'Needed extra lures',
-                },
-                {
-                  key: 'overtired',
-                  label: 'Overtired',
-                  icon: 'moon-outline',
-                  desc: 'Mouthy / needs crate',
-                },
-              ] as const
-            ).map((item) => {
-              const active = selectedMood === item.key;
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => {
-                    triggerLightHaptic(preferences);
-                    setSelectedMood(item.key);
-                  }}
-                  style={[
-                    styles.moodCard,
-                    active && styles.moodCardActive,
-                    active && item.key === 'overtired' && styles.moodCardAmber,
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={22}
-                    color={
-                      active
-                        ? item.key === 'overtired'
-                          ? Colors.amberDark
-                          : Colors.primaryDark
-                        : Colors.inkSecondary
-                    }
-                  />
-                  <Text
+          <View style={styles.summarySection}>
+            <Text
+              style={[styles.sectionEyebrow, { color: palette.inkMuted }]}
+            >
+              HOW WAS {profile.name.toUpperCase()}?
+            </Text>
+            <View style={styles.moodRow}>
+              {(
+                [
+                  {
+                    key: 'calm',
+                    label: 'Calm',
+                    icon: 'leaf-outline',
+                    desc: 'Focused',
+                  },
+                  {
+                    key: 'distracted',
+                    label: 'Distracted',
+                    icon: 'eye-outline',
+                    desc: 'Extra lures',
+                  },
+                  {
+                    key: 'overtired',
+                    label: 'Overtired',
+                    icon: 'moon-outline',
+                    desc: 'Needs crate',
+                  },
+                ] as const
+              ).map((item) => {
+                const active = selectedMood === item.key;
+                const activeBg =
+                  item.key === 'overtired'
+                    ? palette.accentOchreTint
+                    : palette.accentForestTint;
+                const activeInk =
+                  item.key === 'overtired'
+                    ? palette.accentOchreInk
+                    : palette.accentForestInk;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => {
+                      triggerLightHaptic(preferences);
+                      setSelectedMood(item.key);
+                    }}
                     style={[
-                      styles.moodLabel,
-                      active && styles.moodLabelActive,
+                      styles.moodCard,
+                      {
+                        backgroundColor: active ? activeBg : palette.bgCard,
+                      },
+                      !active && cardShadow,
                     ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
                   >
-                    {item.label}
-                  </Text>
-                  <Text style={styles.moodDesc}>{item.desc}</Text>
-                </Pressable>
-              );
-            })}
+                    <Ionicons
+                      name={item.icon}
+                      size={22}
+                      color={active ? activeInk : palette.inkMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.moodLabel,
+                        { color: active ? activeInk : palette.inkPrimary },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text style={[styles.moodDesc, { color: palette.inkMuted }]}>
+                      {item.desc}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
-          <Text style={styles.sectionHeading}>Quick Note (Optional)</Text>
-          <TextInput
-            value={sessionNotes}
-            onChangeText={setSessionNotes}
-            placeholder="e.g., Soft mouth on Boring Hands, held Place for 8s..."
-            placeholderTextColor={Colors.inkMuted}
-            multiline
-            style={styles.noteInput}
-          />
+          <View style={styles.summarySection}>
+            <Text
+              style={[styles.sectionEyebrow, { color: palette.inkMuted }]}
+            >
+              QUICK NOTE (OPTIONAL)
+            </Text>
+            <TextInput
+              value={sessionNotes}
+              onChangeText={setSessionNotes}
+              placeholder="e.g., Soft mouth on Boring Hands, held Place for 8s..."
+              placeholderTextColor={palette.inkMuted}
+              multiline
+              style={[
+                styles.noteInput,
+                {
+                  backgroundColor: palette.bgCard,
+                  color: palette.inkPrimary,
+                },
+                cardShadow,
+              ]}
+            />
+          </View>
 
           <Pressable
             onPress={handleSaveSession}
             disabled={saving}
             style={({ pressed }) => [
               styles.saveBtn,
+              { backgroundColor: palette.accentForest },
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
             accessibilityLabel="Save Session"
           >
-            <Ionicons name="checkmark-circle" size={22} color={Colors.white} />
-            <Text style={styles.saveBtnText}>
-              {saving ? 'Saving...' : 'Save Session & Finish'}
+            <Ionicons
+              name="checkmark-circle"
+              size={20}
+              color={palette.inkOnAccent}
+            />
+            <Text
+              style={[styles.saveBtnText, { color: palette.inkOnAccent }]}
+            >
+              {saving ? 'Saving…' : 'Save Session & Finish'}
             </Text>
           </Pressable>
         </ScrollView>
@@ -467,152 +659,377 @@ export default function SessionRunnerScreen() {
         ? `${block.windowLabel} Kibble`
         : 'Food Reward'
       : currentDrill.rewardType === 'toy'
-        ? 'Active Toy Reward'
+        ? 'Active Toy'
         : 'Wear-Down Chew';
 
   const isLastDrill = drillIndex === block.drills.length - 1;
+  const isCapLocked = currentDrill.hardCapEnforced && timerState.lockedByHardCap;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {/* Top Bar: Close + Block Name + 1-Tap Bite Protocol */}
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      edges={['top', 'bottom']}
+    >
+      {/* Quiet Top Bar: Soft < Today pill · Centered Block Title · Calm ● Bite Help pill */}
       <View style={styles.topBar}>
         <Pressable
           onPress={() => router.back()}
-          style={styles.backBtn}
+          style={({ pressed }) => [
+            styles.backPill,
+            { backgroundColor: palette.bgSoft },
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Exit session back to Today"
         >
-          <Ionicons name="chevron-back" size={22} color={Colors.ink} />
-          <Text style={styles.backText}>Today</Text>
+          <Ionicons name="chevron-back" size={18} color={palette.inkPrimary} />
+          <Text style={[styles.backText, { color: palette.inkPrimary }]}>
+            Today
+          </Text>
         </Pressable>
 
-        <Text style={styles.topTitle} numberOfLines={1}>
+        <Text
+          style={[styles.topTitle, { color: palette.inkPrimary }]}
+          numberOfLines={1}
+        >
           {block.title}
         </Text>
 
         <Pressable
           onPress={() => openBiteProtocol(incrementBiteRedirect)}
           style={({ pressed }) => [
-            styles.biteQuickBtn,
+            styles.biteHelpPill,
+            { backgroundColor: palette.accentTerracottaTint },
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Open 6-step Bite Protocol"
+          accessibilityLabel="Open 6-step Bite Help Protocol"
         >
-          <Ionicons name="alert-circle" size={16} color={Colors.white} />
-          <Text style={styles.biteQuickText}>Bite</Text>
+          <View
+            style={[
+              styles.biteHelpDot,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          />
+          <Text
+            style={[
+              styles.biteHelpText,
+              { color: palette.accentTerracottaInk },
+            ]}
+          >
+            Bite Help
+          </Text>
         </Pressable>
       </View>
 
-      {/* Upper Glanceable Area: Timer + Live Cue Card */}
+      {/* Upper Glanceable Area: Sculptural Timer Hero + Coaching Card */}
       <ScrollView
         style={styles.upperScroll}
         contentContainerStyle={styles.upperContent}
         showsVerticalScrollIndicator={false}
       >
         <DrillTimer
+          drillTitle={currentDrill.title}
+          targetCommands={currentDrill.targetCommands}
+          rewardLabel={rewardBadgeLabel}
           remainingSeconds={remainingSeconds}
           progressRatio={progressRatio}
           drillIndex={drillIndex}
           totalDrills={block.drills.length}
           isRunning={isRunning}
+          hasStarted={hasStarted}
           hardCapEnforced={currentDrill.hardCapEnforced}
           lockedByHardCap={timerState.lockedByHardCap}
           isDrillComplete={finished}
         />
 
-        {/* Live Cue Card */}
-        <View style={styles.cueCard}>
-          <View style={styles.cueHeader}>
-            <Text style={styles.drillTitle}>{currentDrill.title}</Text>
-            <View style={styles.cueTagsRow}>
-              {currentDrill.targetCommands.map((cmd) => (
-                <View key={cmd} style={styles.cmdChip}>
-                  <Text style={styles.cmdChipText}>{cmd}</Text>
+        {/* Coaching Card: Concentric Marker Callout + Auto-Collapsible Numbered Steps */}
+        <View
+          style={[
+            styles.coachCard,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          {/* Full 16px concentric sage callout (no clipped left bar) */}
+          <View
+            style={[
+              styles.markerCallout,
+              { backgroundColor: palette.accentForestCallout },
+            ]}
+          >
+            <View style={styles.markerEyebrowRow}>
+              <View
+                style={[
+                  styles.markerDot,
+                  { backgroundColor: palette.accentForest },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.markerEyebrow,
+                  { color: palette.accentForestInk },
+                ]}
+              >
+                MARKER TIMING · KEY RULE
+              </Text>
+            </View>
+            <Text style={[styles.markerText, { color: palette.inkPrimary }]}>
+              {currentDrill.markerTiming}
+            </Text>
+          </View>
+
+          {isCapLocked && (
+            <View
+              style={[
+                styles.statusNotice,
+                { backgroundColor: palette.accentTerracottaTint },
+              ]}
+            >
+              <Ionicons
+                name="hand-left-outline"
+                size={17}
+                color={palette.accentTerracottaInk}
+              />
+              <Text
+                style={[
+                  styles.statusNoticeText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                5:00 cap reached — extension locked so {profile.name} finishes
+                calm. Tap Next → when ready.
+              </Text>
+            </View>
+          )}
+
+          {!isCapLocked && finished && (
+            <View
+              style={[
+                styles.statusNotice,
+                { backgroundColor: palette.accentForestTint },
+              ]}
+            >
+              <Ionicons
+                name="checkmark-circle"
+                size={17}
+                color={palette.accentForestInk}
+              />
+              <Text
+                style={[
+                  styles.statusNoticeText,
+                  { color: palette.accentForestInk },
+                ]}
+              >
+                5 minutes complete — ready for{' '}
+                {isLastDrill ? 'your wrap-up.' : 'the next drill.'}
+              </Text>
+            </View>
+          )}
+
+          {/* Auto-collapsible Session Steps */}
+          <Pressable
+            onPress={handleToggleSteps}
+            style={styles.stepsToggleRow}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: stepsExpanded }}
+            accessibilityLabel={`Session Steps, ${currentDrill.cueWordNotes.length} steps`}
+          >
+            <Text
+              style={[styles.stepsToggleTitle, { color: palette.inkPrimary }]}
+            >
+              Session Steps ({currentDrill.cueWordNotes.length})
+            </Text>
+            <View style={styles.stepsToggleRight}>
+              <Text
+                style={[styles.stepsToggleHint, { color: palette.inkMuted }]}
+              >
+                {stepsExpanded ? 'Hide' : 'Show'}
+              </Text>
+              <Ionicons
+                name={stepsExpanded ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={palette.inkMuted}
+              />
+            </View>
+          </Pressable>
+
+          {stepsExpanded && (
+            <View style={styles.stepsList}>
+              {currentDrill.cueWordNotes.map((note, idx) => (
+                <View key={idx} style={styles.stepRow}>
+                  <View
+                    style={[
+                      styles.stepNumCircle,
+                      { backgroundColor: palette.bgSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stepNumText,
+                        { color: palette.inkMuted },
+                      ]}
+                    >
+                      {idx + 1}
+                    </Text>
+                  </View>
+                  <Text style={[styles.stepText, { color: palette.inkBody }]}>
+                    {renderFormattedStep(note, palette.inkPrimary)}
+                  </Text>
                 </View>
               ))}
-              <View style={styles.rewardChip}>
-                <Text style={styles.rewardChipText}>{rewardBadgeLabel}</Text>
-              </View>
             </View>
-          </View>
-
-          <View style={styles.markerBox}>
-            <Text style={styles.markerLabel}>MARKER TIMING</Text>
-            <Text style={styles.markerText}>{currentDrill.markerTiming}</Text>
-          </View>
-
-          <View style={styles.bulletsList}>
-            {currentDrill.cueWordNotes.map((note, idx) => (
-              <View key={idx} style={styles.bulletRow}>
-                <View style={styles.bulletDot} />
-                <Text style={styles.bulletText}>{note}</Text>
-              </View>
-            ))}
-          </View>
+          )}
         </View>
       </ScrollView>
 
-      {/* Lower Thumb-Zone Dock: Always anchored in bottom half for 1-handed operation */}
-      <View style={styles.thumbDock}>
-        {/* Quick Rep & Bite Redirect Counters */}
-        <View style={styles.counterRow}>
-          <Pressable
-            onPress={handleIncrementCleanRep}
-            style={({ pressed }) => [
-              styles.counterBtn,
-              styles.cleanRepBtn,
-              pressed && styles.pressed,
+      {/* Adaptive One-Thumb Action Dock (Bottom Sheet Style, zero wireframe borders) */}
+      <View
+        style={[
+          styles.thumbDock,
+          { backgroundColor: palette.bgCard },
+          dockShadow,
+        ]}
+      >
+        {/* Row 1: Asymmetric 7 / 5 Rep & Redirect Counters */}
+        <View style={styles.dockRow}>
+          <Animated.View
+            style={[
+              styles.colSeven,
+              { transform: [{ scale: cleanRepScale }] },
             ]}
-            accessibilityRole="button"
-            accessibilityLabel={`Log clean rep. Currently ${currentLog?.cleanReps ?? 0}`}
           >
-            <View style={styles.counterLabelRow}>
-              <Ionicons name="add-circle" size={20} color={Colors.primaryDark} />
-              <Text style={styles.cleanRepText}>Clean Rep</Text>
-            </View>
-            <View style={styles.countBadgeGreen}>
-              <Text style={styles.countBadgeGreenText}>
-                {currentLog?.cleanReps ?? 0}
-              </Text>
-            </View>
-          </Pressable>
+            <Pressable
+              onPress={handleIncrementCleanRep}
+              style={({ pressed }) => [
+                styles.repBtn,
+                {
+                  backgroundColor: isRunning
+                    ? palette.accentForest
+                    : palette.accentForestTint,
+                },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Log clean rep. Currently ${currentLog?.cleanReps ?? 0}`}
+            >
+              <View style={styles.repLabelGroup}>
+                <Ionicons
+                  name="add"
+                  size={20}
+                  color={
+                    isRunning ? palette.inkOnAccent : palette.accentForestInk
+                  }
+                />
+                <Text
+                  style={[
+                    styles.repBtnText,
+                    {
+                      color: isRunning
+                        ? palette.inkOnAccent
+                        : palette.accentForestInk,
+                    },
+                  ]}
+                >
+                  Clean Rep
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.repCountBadge,
+                  {
+                    backgroundColor: isRunning
+                      ? 'rgba(255,253,249,0.22)'
+                      : palette.accentForest,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.repCountText,
+                    { color: palette.inkOnAccent },
+                  ]}
+                >
+                  {currentLog?.cleanReps ?? 0}
+                </Text>
+              </View>
+            </Pressable>
+          </Animated.View>
 
-          <Pressable
-            onPress={incrementBiteRedirect}
-            style={({ pressed }) => [
-              styles.counterBtn,
-              styles.biteRepBtn,
-              pressed && styles.pressed,
+          <Animated.View
+            style={[
+              styles.colFive,
+              { transform: [{ scale: redirectScale }] },
             ]}
-            accessibilityRole="button"
-            accessibilityLabel={`Log bite redirect. Currently ${currentLog?.biteRedirects ?? 0}`}
           >
-            <View style={styles.counterLabelRow}>
-              <Ionicons name="hand-left" size={19} color={Colors.dangerDark} />
-              <Text style={styles.biteRepText}>Bite Redirect</Text>
-            </View>
-            <View style={styles.countBadgeRed}>
-              <Text style={styles.countBadgeRedText}>
-                {currentLog?.biteRedirects ?? 0}
+            <Pressable
+              onPress={incrementBiteRedirect}
+              style={({ pressed }) => [
+                styles.repBtn,
+                { backgroundColor: palette.accentTerracottaTint },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Log bite redirect. Currently ${currentLog?.biteRedirects ?? 0}`}
+            >
+              <Text
+                style={[
+                  styles.redirectText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+                numberOfLines={1}
+              >
+                Redirect
               </Text>
-            </View>
-          </Pressable>
+              <View
+                style={[
+                  styles.repCountBadge,
+                  { backgroundColor: palette.accentTerracotta },
+                ]}
+              >
+                <Text style={[styles.repCountText, { color: '#FFFDF9' }]}>
+                  {currentLog?.biteRedirects ?? 0}
+                </Text>
+              </View>
+            </Pressable>
+          </Animated.View>
         </View>
 
-        {/* Transport Controls: Pause/Start + Next/Skip Drill */}
-        <View style={styles.transportRow}>
-          {timerState.lockedByHardCap ? (
-            <View style={styles.lockedCapBox}>
-              <Ionicons name="lock-closed" size={18} color={Colors.dangerDark} />
-              <Text style={styles.lockedCapText}>5:00 Cap Locked</Text>
+        {/* Row 2: Asymmetric 8 / 4 Transport Controls (morphs calmly once running) */}
+        <View style={styles.dockRow}>
+          {isCapLocked ? (
+            <View
+              style={[
+                styles.colEight,
+                styles.transportBtn,
+                { backgroundColor: palette.accentTerracottaTint },
+              ]}
+            >
+              <Ionicons
+                name="lock-closed"
+                size={17}
+                color={palette.accentTerracottaInk}
+              />
+              <Text
+                style={[
+                  styles.transportText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                5:00 Cap Reached
+              </Text>
             </View>
           ) : (
             <Pressable
               onPress={handleToggleStartPause}
               style={({ pressed }) => [
-                styles.primaryActionBtn,
-                isRunning && styles.pauseBtn,
+                styles.colEight,
+                styles.transportBtn,
+                {
+                  backgroundColor: isRunning
+                    ? palette.bgSoft
+                    : palette.accentForest,
+                },
                 pressed && styles.pressed,
               ]}
               accessibilityRole="button"
@@ -620,10 +1037,17 @@ export default function SessionRunnerScreen() {
             >
               <Ionicons
                 name={isRunning ? 'pause' : 'play'}
-                size={20}
-                color={Colors.white}
+                size={18}
+                color={isRunning ? palette.inkPrimary : palette.inkOnAccent}
               />
-              <Text style={styles.primaryActionText}>
+              <Text
+                style={[
+                  styles.transportText,
+                  {
+                    color: isRunning ? palette.inkPrimary : palette.inkOnAccent,
+                  },
+                ]}
+              >
                 {isRunning
                   ? 'Pause'
                   : timerState.accumulatedElapsedMs > 0
@@ -636,8 +1060,14 @@ export default function SessionRunnerScreen() {
           <Pressable
             onPress={handleAdvanceDrill}
             style={({ pressed }) => [
-              styles.nextBtn,
-              (finished || timerState.lockedByHardCap) && styles.nextBtnHighlighted,
+              styles.colFour,
+              styles.transportBtn,
+              {
+                backgroundColor:
+                  finished || isCapLocked
+                    ? palette.accentForest
+                    : palette.bgSoft,
+              },
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -645,33 +1075,37 @@ export default function SessionRunnerScreen() {
           >
             <Text
               style={[
-                styles.nextBtnText,
-                (finished || timerState.lockedByHardCap) &&
-                  styles.nextBtnTextHighlighted,
+                styles.transportText,
+                {
+                  color:
+                    finished || isCapLocked
+                      ? palette.inkOnAccent
+                      : palette.inkPrimary,
+                },
               ]}
             >
               {isLastDrill
-                ? 'Finish Block'
-                : finished || timerState.lockedByHardCap
-                  ? 'Next Drill →'
-                  : 'Skip Drill →'}
+                ? 'Finish'
+                : finished || isCapLocked
+                  ? 'Next →'
+                  : 'Skip →'}
             </Text>
           </Pressable>
         </View>
 
-        {/* End Early — Overtired (Crate) */}
+        {/* Row 3: Calm, De-emphasized Compassionate Exit */}
         <Pressable
           onPress={handleEndEarlyOvertired}
           style={({ pressed }) => [
-            styles.overtiredBtn,
+            styles.overtiredLink,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="End Early, Overtired, move Bo to Crate"
+          accessibilityLabel="End Early, Overtired, Crate Rest"
         >
-          <Ionicons name="moon" size={16} color={Colors.amberDark} />
-          <Text style={styles.overtiredBtnText}>
-            End Early — Overtired (Crate)
+          <Ionicons name="moon-outline" size={14} color={palette.inkMuted} />
+          <Text style={[styles.overtiredText, { color: palette.inkMuted }]}>
+            End Early — Overtired (Crate Rest)
           </Text>
         </Pressable>
       </View>
@@ -682,303 +1116,237 @@ export default function SessionRunnerScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    gap: Spacing.sm,
   },
-  backBtn: {
+  backPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: TouchTarget.min,
-    minWidth: 74,
-    paddingRight: 8,
+    gap: 3,
+    minHeight: 40,
+    paddingLeft: 10,
+    paddingRight: 14,
+    borderRadius: Radii.pill,
   },
   backText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.ink,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 13.5,
   },
   topTitle: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 15,
   },
-  biteQuickBtn: {
+  biteHelpPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    backgroundColor: Colors.danger,
-    minHeight: TouchTarget.min,
-    paddingHorizontal: 14,
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 13,
     borderRadius: Radii.pill,
   },
-  biteQuickText: {
+  biteHelpDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  biteHelpText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 13,
-    fontWeight: '800',
-    color: Colors.white,
   },
   upperScroll: {
     flex: 1,
   },
   upperContent: {
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
     gap: Spacing.md,
-    paddingBottom: Spacing.lg,
   },
-  cueCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  coachCard: {
+    borderRadius: Radii.card,
     padding: Spacing.lg,
     gap: Spacing.md,
   },
-  cueHeader: {
-    gap: Spacing.sm,
-  },
-  drillTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.ink,
-    lineHeight: 24,
-  },
-  cueTagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  markerCallout: {
+    borderRadius: Radii.inner,
+    padding: Spacing.lg,
     gap: 6,
   },
-  cmdChip: {
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  cmdChipText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primaryDark,
-  },
-  rewardChip: {
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  rewardChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.amberDark,
-  },
-  markerBox: {
-    backgroundColor: Colors.canvas,
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.primary,
-    borderRadius: Radii.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: 3,
-  },
-  markerLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-    color: Colors.primary,
-  },
-  markerText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.ink,
-    lineHeight: 20,
-  },
-  bulletsList: {
-    gap: 8,
-  },
-  bulletRow: {
+  markerEyebrowRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 9,
+    alignItems: 'center',
+    gap: 7,
   },
-  bulletDot: {
+  markerDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.primary,
-    marginTop: 7,
   },
-  bulletText: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.inkSecondary,
-    lineHeight: 20,
+  markerEyebrow: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.9,
   },
-  thumbDock: {
-    backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+  markerText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  statusNotice: {
+    borderRadius: Radii.inner,
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.md,
-    gap: Spacing.sm,
-  },
-  counterRow: {
+    paddingVertical: Spacing.sm + 2,
     flexDirection: 'row',
-    gap: Spacing.sm,
+    alignItems: 'center',
+    gap: 8,
   },
-  counterBtn: {
+  statusNoticeText: {
     flex: 1,
-    minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  stepsToggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: 1,
+    minHeight: 44,
+    paddingHorizontal: 4,
   },
-  counterLabelRow: {
+  stepsToggleTitle: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 14,
+  },
+  stepsToggleRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
-  cleanRepBtn: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primaryBorder,
+  stepsToggleHint: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
-  cleanRepText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.primaryDark,
+  stepsList: {
+    gap: 12,
+    paddingHorizontal: 2,
+    paddingBottom: 2,
   },
-  countBadgeGreen: {
-    backgroundColor: Colors.primary,
-    minWidth: 28,
-    height: 28,
-    borderRadius: 14,
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  stepNumCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    marginTop: 1,
   },
-  countBadgeGreenText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.white,
+  stepNumText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  biteRepBtn: {
-    backgroundColor: Colors.dangerSoft,
-    borderColor: Colors.dangerBorder,
-  },
-  biteRepText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.dangerDark,
-  },
-  countBadgeRed: {
-    backgroundColor: Colors.danger,
-    minWidth: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  countBadgeRedText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.white,
-    fontVariant: ['tabular-nums'],
-  },
-  transportRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  primaryActionBtn: {
-    flex: 1.15,
-    minHeight: TouchTarget.primary,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pauseBtn: {
-    backgroundColor: Colors.slate,
-  },
-  primaryActionText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.white,
-  },
-  lockedCapBox: {
-    flex: 1.15,
-    minHeight: TouchTarget.primary,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  lockedCapText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.dangerDark,
-  },
-  nextBtn: {
+  stepText: {
     flex: 1,
-    minHeight: TouchTarget.primary,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceSoft,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.8,
+    lineHeight: 21,
+  },
+  // Adaptive One-Thumb Bottom Sheet Dock
+  thumbDock: {
+    borderTopLeftRadius: Radii.dock,
+    borderTopRightRadius: Radii.dock,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.sm,
+    gap: 10,
+  },
+  dockRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  colSeven: {
+    flex: 7,
+  },
+  colFive: {
+    flex: 5,
+  },
+  colEight: {
+    flex: 8,
+  },
+  colFour: {
+    flex: 4,
+  },
+  repBtn: {
+    minHeight: TouchTarget.comfortable,
+    borderRadius: Radii.inner,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  repLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  repBtnText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 15,
+  },
+  redirectText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 14,
+  },
+  repCountBadge: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: 7,
   },
-  nextBtnHighlighted: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  repCountText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
-  nextBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.ink,
-  },
-  nextBtnTextHighlighted: {
-    color: Colors.white,
-  },
-  overtiredBtn: {
-    minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
+  transportBtn: {
+    minHeight: TouchTarget.comfortable,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    paddingHorizontal: Spacing.md,
   },
-  overtiredBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.amberDark,
+  transportText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 15,
+  },
+  overtiredLink: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  overtiredText: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
   },
   pressed: {
     opacity: 0.84,
@@ -991,151 +1359,124 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   notFoundTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 20,
   },
-  // Summary view
+  // Summary View
   summaryScroll: {
     padding: Spacing.xl,
-    gap: Spacing.lg,
+    gap: Spacing.xl,
   },
   summaryHeader: {
     alignItems: 'center',
     gap: Spacing.sm,
+    paddingTop: Spacing.sm,
   },
   summaryIconBadge: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryIconBadgeAmber: {
-    backgroundColor: Colors.amberSoft,
-  },
   summaryTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 24,
     textAlign: 'center',
+    letterSpacing: -0.3,
   },
   summarySubtitle: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.inkSecondary,
     textAlign: 'center',
-    lineHeight: 20,
-  },
-  cratePromptCard: {
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
-    borderRadius: Radii.lg,
-    padding: Spacing.lg,
-    gap: 6,
-  },
-  cratePromptTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.amberDark,
-  },
-  cratePromptBody: {
-    fontSize: 14,
-    color: Colors.ink,
     lineHeight: 21,
   },
-  statsRow: {
+  cratePromptCard: {
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
+    gap: 8,
+  },
+  cratePromptTitle: {
+    fontFamily: Fonts.serifSemi,
+    fontSize: 16,
+  },
+  cratePromptBody: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  statsCard: {
+    borderRadius: Radii.card,
+    paddingVertical: Spacing.lg,
     flexDirection: 'row',
-    gap: Spacing.sm,
+    alignItems: 'center',
   },
   statBox: {
     flex: 1,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    paddingVertical: Spacing.md,
     alignItems: 'center',
+    gap: 3,
+  },
+  statDivider: {
+    width: 1,
+    height: 36,
   },
   statValue: {
+    fontFamily: Fonts.sansBold,
     fontSize: 22,
-    fontWeight: '800',
-    color: Colors.ink,
     fontVariant: ['tabular-nums'],
   },
   statLabel: {
+    fontFamily: Fonts.sansMedium,
     fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
-    marginTop: 2,
   },
-  sectionHeading: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.ink,
+  summarySection: {
+    gap: Spacing.sm,
+  },
+  sectionEyebrow: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    paddingHorizontal: 4,
   },
   moodRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: 10,
   },
   moodCard: {
     flex: 1,
     minHeight: 88,
-    backgroundColor: Colors.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
+    borderRadius: Radii.inner,
     padding: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
-  moodCardActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
-  },
-  moodCardAmber: {
-    backgroundColor: Colors.amberSoft,
-    borderColor: Colors.amber,
-  },
   moodLabel: {
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.ink,
-  },
-  moodLabelActive: {
-    color: Colors.ink,
   },
   moodDesc: {
-    fontSize: 11,
-    color: Colors.inkMuted,
-    textAlign: 'center',
+    fontFamily: Fonts.sansRegular,
+    fontSize: 11.5,
   },
   noteInput: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    minHeight: 84,
+    borderRadius: Radii.card,
+    padding: Spacing.lg,
+    minHeight: 92,
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.ink,
     textAlignVertical: 'top',
   },
   saveBtn: {
     minHeight: TouchTarget.primary,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: Spacing.sm,
   },
   saveBtnText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.white,
+    fontFamily: Fonts.sansBold,
+    fontSize: 15.5,
   },
 });

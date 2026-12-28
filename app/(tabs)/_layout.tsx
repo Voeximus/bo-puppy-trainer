@@ -1,39 +1,41 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import { triggerLightHaptic } from '@/src/utils/feedback';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { palette, dockShadow, fabShadow } = useTheme();
   const openBiteProtocol = useAppStore((s) => s.openBiteProtocol);
   const preferences = useAppStore((s) => s.preferences);
 
   const tabBarHeight = 64 + Math.max(insets.bottom, 6);
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: palette.bgCanvas }]}>
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: Colors.primary,
-          tabBarInactiveTintColor: Colors.inkMuted,
+          tabBarActiveTintColor: palette.accentForest,
+          tabBarInactiveTintColor: palette.inkMuted,
           tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '700',
+            fontFamily: Fonts.sansSemi,
+            fontSize: 11.5,
             marginBottom: 4,
           },
           tabBarStyle: {
             height: tabBarHeight,
             paddingTop: 6,
             paddingBottom: Math.max(insets.bottom, 6),
-            backgroundColor: Colors.surface,
-            borderTopColor: Colors.border,
-            borderTopWidth: 1,
+            backgroundColor: palette.bgCard,
+            borderTopWidth: 0,
+            ...dockShadow,
           },
         }}
       >
@@ -44,8 +46,8 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'today' : 'today-outline'}
-                size={24}
-                color={typeof color === 'string' ? color : Colors.inkMuted}
+                size={23}
+                color={typeof color === 'string' ? color : palette.inkMuted}
               />
             ),
           }}
@@ -57,8 +59,8 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'calendar' : 'calendar-outline'}
-                size={24}
-                color={typeof color === 'string' ? color : Colors.inkMuted}
+                size={23}
+                color={typeof color === 'string' ? color : palette.inkMuted}
               />
             ),
           }}
@@ -70,8 +72,8 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'book' : 'book-outline'}
-                size={24}
-                color={typeof color === 'string' ? color : Colors.inkMuted}
+                size={23}
+                color={typeof color === 'string' ? color : palette.inkMuted}
               />
             ),
           }}
@@ -83,15 +85,15 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'settings' : 'settings-outline'}
-                size={24}
-                color={typeof color === 'string' ? color : Colors.inkMuted}
+                size={23}
+                color={typeof color === 'string' ? color : palette.inkMuted}
               />
             ),
           }}
         />
       </Tabs>
 
-      {/* Persistent 1-tap Quick-Action FAB ("Bite Protocol") accessible from any tab */}
+      {/* Calm Clay Terracotta Quick-Action FAB ("Bite Help") */}
       <Pressable
         onPress={() => {
           triggerLightHaptic(preferences);
@@ -99,14 +101,18 @@ export default function TabLayout() {
         }}
         style={({ pressed }) => [
           styles.fab,
-          { bottom: tabBarHeight + 14 },
+          {
+            bottom: tabBarHeight + 14,
+            backgroundColor: palette.accentTerracotta,
+          },
+          fabShadow,
           pressed && styles.fabPressed,
         ]}
         accessibilityRole="button"
         accessibilityLabel="Open 6-Step Bite Protocol"
       >
-        <Ionicons name="shield-checkmark" size={19} color={Colors.white} />
-        <Text style={styles.fabText}>Bite Protocol</Text>
+        <Ionicons name="shield-checkmark" size={17} color="#FFFDF9" />
+        <Text style={styles.fabText}>Bite Help</Text>
       </Pressable>
     </View>
   );
@@ -115,44 +121,26 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   fab: {
     position: 'absolute',
     right: Spacing.lg,
-    minHeight: TouchTarget.comfortable,
+    minHeight: TouchTarget.min + 2,
     paddingHorizontal: 18,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.danger,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 2,
-    borderColor: Colors.white,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#2B0D0A',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.24,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 6,
-      },
-      web: {
-        boxShadow: '0px 4px 14px rgba(43, 13, 10, 0.25)',
-      },
-    }),
   },
   fabPressed: {
     opacity: 0.88,
     transform: [{ scale: 0.97 }],
   },
   fabText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.white,
-    letterSpacing: 0.2,
+    color: '#FFFDF9',
+    letterSpacing: 0.1,
   },
 });

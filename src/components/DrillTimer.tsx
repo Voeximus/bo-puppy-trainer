@@ -1,170 +1,365 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, G } from 'react-native-svg';
 
-import { Colors, Radii, Spacing } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import { formatClockMMSS } from '@/src/utils/dates';
 
 interface DrillTimerProps {
+  drillTitle: string;
+  targetCommands: string[];
+  rewardLabel: string;
   remainingSeconds: number;
-  progressRatio: number; // 0..1
+  progressRatio: number; // 0..1 elapsed
   drillIndex: number; // 0-based
   totalDrills: number;
   isRunning: boolean;
+  hasStarted: boolean;
   hardCapEnforced: boolean;
   lockedByHardCap: boolean;
   isDrillComplete: boolean;
 }
 
+const DIAL_SIZE = 108;
+const DIAL_STROKE = 7.5;
+const DIAL_RADIUS = (DIAL_SIZE - DIAL_STROKE) / 2;
+const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS;
+
 export function DrillTimer({
+  drillTitle,
+  targetCommands,
+  rewardLabel,
   remainingSeconds,
   progressRatio,
   drillIndex,
   totalDrills,
   isRunning,
+  hasStarted,
   hardCapEnforced,
   lockedByHardCap,
   isDrillComplete,
 }: DrillTimerProps) {
-  const clockLabel = formatClockMMSS(remainingSeconds);
-  const progressPercent = `${Math.round(Math.max(0, Math.min(1, progressRatio)) * 100)}%` as const;
+  const { palette, cardShadow } = useTheme();
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const liveDotAnim = useRef(new Animated.Value(1)).current;
 
   const isCapLocked = hardCapEnforced && lockedByHardCap;
+  const isFinalThirty =
+    !isCapLocked && !isDrillComplete && remainingSeconds <= 30 && remainingSeconds > 0;
+
+  // Gentle pulsing live dot when timer is running
+  useEffect(() => {
+    if (!isRunning) {
+      liveDotAnim.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(liveDotAnim, {
+          toValue: 0.3,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(liveDotAnim, {
+          toValue: 1,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isRunning, liveDotAnim]);
+
+  // Soft celebratory ring pulse when a 5:00 interval finishes
+  useEffect(() => {
+    if (!isDrillComplete && !isCapLocked) return;
+    Animated.sequence([
+      Animated.spring(pulseAnim, {
+        toValue: 1.07,
+        friction: 5,
+        tension: 140,
+        useNativeDriver: true,
+      }),
+      Animated.spring(pulseAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [isDrillComplete, isCapLocked, pulseAnim]);
+
+  const clockLabel = formatClockMMSS(remainingSeconds);
+  const clampedProgress = Math.max(0, Math.min(1, progressRatio));
+  // Show remaining arc shrinking cleanly as seconds tick down (full ring at 05:00 -> empty at 00:00)
+  const remainingRatio = Math.max(0, 1 - clampedProgress);
+  const strokeDashoffset = DIAL_CIRCUMFERENCE * (1 - remainingRatio);
+
+  const dialStrokeColor = isCapLocked
+    ? palette.accentTerracotta
+    : isFinalThirty
+      ? palette.accentOchre
+      : palette.accentForest;
+
+  const progressBarFillWidth = `${Math.round(clampedProgress * 100)}%` as const;
+
+  const statusLabel = isCapLocked
+    ? '5:00 Cap Locked'
+    : isDrillComplete
+      ? 'Complete'
+      : isRunning
+        ? 'Live'
+        : hasStarted
+          ? 'Paused'
+          : 'Ready';
+
+  const statusBg = isCapLocked
+    ? palette.accentTerracottaTint
+    : isRunning || isDrillComplete
+      ? palette.accentForestTint
+      : palette.bgSoft;
+
+  const statusTextColor = isCapLocked
+    ? palette.accentTerracottaInk
+    : isRunning || isDrillComplete
+      ? palette.accentForestInk
+      : palette.inkMuted;
+
+  const dialCaption = isCapLocked
+    ? 'LOCKED'
+    : isDrillComplete
+      ? 'DONE'
+      : isRunning
+        ? 'LEFT'
+        : hasStarted
+          ? 'PAUSED'
+          : 'READY';
 
   return (
-    <View
-      style={[
-        styles.container,
-        hardCapEnforced && styles.containerHardCap,
-        isCapLocked && styles.containerCapLocked,
-      ]}
-    >
-      {/* 3-interval progress bar */}
-      <View style={styles.segmentRow}>
-        {Array.from({ length: totalDrills }).map((_, idx) => {
-          const isPast = idx < drillIndex;
-          const isCurrent = idx === drillIndex;
-          return (
-            <View key={idx} style={styles.segmentTrack}>
-              <View
+    <View style={styles.wrapper}>
+      {/* Segmented 3-Drill Progress Strip */}
+      <View style={styles.progressWrap}>
+        <View style={styles.metaRow}>
+          <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>
+            DRILL {drillIndex + 1} OF {totalDrills}
+          </Text>
+
+          <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+            {isRunning && (
+              <Animated.View
                 style={[
-                  styles.segmentFill,
-                  isPast && styles.segmentFillDone,
-                  isCurrent && {
-                    width: progressPercent,
-                    backgroundColor: hardCapEnforced
-                      ? Colors.danger
-                      : Colors.primary,
+                  styles.liveDot,
+                  {
+                    backgroundColor: palette.accentForest,
+                    opacity: liveDotAnim,
                   },
                 ]}
               />
-            </View>
-          );
-        })}
-      </View>
-
-      <View style={styles.metaRow}>
-        <Text style={styles.stepLabel}>
-          DRILL {drillIndex + 1} OF {totalDrills}
-        </Text>
-
-        {hardCapEnforced ? (
-          <View
-            style={[
-              styles.capPill,
-              isCapLocked && styles.capPillLocked,
-            ]}
-          >
-            <Ionicons
-              name={isCapLocked ? 'lock-closed' : 'shield-checkmark'}
-              size={13}
-              color={isCapLocked ? Colors.white : Colors.dangerDark}
-            />
-            <Text
-              style={[
-                styles.capPillText,
-                isCapLocked && styles.capPillTextLocked,
-              ]}
-            >
-              {isCapLocked ? '5:00 CAP LOCKED' : 'STRICT 5:00 CAP'}
+            )}
+            {isCapLocked && (
+              <Ionicons
+                name="lock-closed"
+                size={11}
+                color={palette.accentTerracottaInk}
+              />
+            )}
+            <Text style={[styles.statusText, { color: statusTextColor }]}>
+              {statusLabel}
             </Text>
           </View>
-        ) : (
-          <View style={styles.statePill}>
+        </View>
+
+        <View style={styles.segmentRow}>
+          {Array.from({ length: totalDrills }).map((_, idx) => {
+            const isPast = idx < drillIndex;
+            const isCurrent = idx === drillIndex;
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.segmentTrack,
+                  { backgroundColor: palette.bgSubtleTrack },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.segmentFill,
+                    isPast && {
+                      width: '100%',
+                      backgroundColor: palette.accentForest,
+                    },
+                    isCurrent && {
+                      width: hasStarted || isDrillComplete ? progressBarFillWidth : '12%',
+                      backgroundColor: dialStrokeColor,
+                    },
+                  ]}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Combined Sculptural Hero Card (saves ~140 px, borderless tonal depth) */}
+      <View
+        style={[
+          styles.heroCard,
+          { backgroundColor: palette.bgCard },
+          cardShadow,
+        ]}
+      >
+        <View style={styles.leftCol}>
+          <View style={styles.badgeRow}>
             <View
               style={[
-                styles.liveDot,
-                isRunning && styles.liveDotRunning,
-                isDrillComplete && styles.liveDotDone,
+                styles.rewardBadge,
+                { backgroundColor: palette.accentOchreTint },
               ]}
+            >
+              <Text
+                style={[
+                  styles.rewardBadgeText,
+                  { color: palette.accentOchreInk },
+                ]}
+              >
+                {rewardLabel}
+              </Text>
+            </View>
+
+            {hardCapEnforced && (
+              <View style={styles.capInline}>
+                <View
+                  style={[
+                    styles.capDot,
+                    { backgroundColor: palette.accentTerracotta },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.capInlineText,
+                    { color: palette.accentTerracottaInk },
+                  ]}
+                >
+                  5m Cap
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={[styles.drillHeadline, { color: palette.inkPrimary }]}>
+            {drillTitle}
+          </Text>
+
+          <Text style={[styles.cueLine, { color: palette.inkMuted }]}>
+            {targetCommands.join('  ·  ')}
+          </Text>
+        </View>
+
+        {/* Right Column: Live 108x108 SVG Circular Timer Dial */}
+        <Animated.View
+          style={[
+            styles.dialContainer,
+            { transform: [{ scale: pulseAnim }] },
+          ]}
+          accessibilityRole="timer"
+          accessibilityLabel={`${clockLabel} remaining`}
+        >
+          <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
+            <Circle
+              cx={DIAL_SIZE / 2}
+              cy={DIAL_SIZE / 2}
+              r={DIAL_RADIUS}
+              stroke={palette.bgSubtleTrack}
+              strokeWidth={DIAL_STROKE}
+              fill="none"
             />
-            <Text style={styles.stateText}>
-              {isDrillComplete ? 'Interval Done' : isRunning ? 'Running' : 'Paused'}
+            <G transform={`rotate(-90 ${DIAL_SIZE / 2} ${DIAL_SIZE / 2})`}>
+              <Circle
+                cx={DIAL_SIZE / 2}
+                cy={DIAL_SIZE / 2}
+                r={DIAL_RADIUS}
+                stroke={dialStrokeColor}
+                strokeWidth={DIAL_STROKE}
+                strokeDasharray={`${DIAL_CIRCUMFERENCE} ${DIAL_CIRCUMFERENCE}`}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                fill="none"
+              />
+            </G>
+          </Svg>
+
+          <View style={styles.dialCenter}>
+            <Text
+              style={[
+                styles.dialTime,
+                {
+                  color: isCapLocked
+                    ? palette.accentTerracottaInk
+                    : palette.inkPrimary,
+                },
+              ]}
+            >
+              {clockLabel}
+            </Text>
+            <Text style={[styles.dialCaption, { color: palette.inkMuted }]}>
+              {dialCaption}
             </Text>
           </View>
-        )}
+        </Animated.View>
       </View>
-
-      <Text
-        style={[
-          styles.clockText,
-          isCapLocked && styles.clockTextLocked,
-        ]}
-        accessibilityRole="timer"
-        accessibilityLabel={`${clockLabel} remaining`}
-      >
-        {clockLabel}
-      </Text>
-
-      {isCapLocked ? (
-        <View style={styles.capBanner}>
-          <Ionicons name="hand-left" size={16} color={Colors.dangerDark} />
-          <Text style={styles.capBannerText}>
-            5:00 cap hit — extension locked so Bo finishes calm. Tap Next Drill.
-          </Text>
-        </View>
-      ) : isDrillComplete ? (
-        <View style={styles.doneBanner}>
-          <Ionicons name="checkmark-circle" size={16} color={Colors.primaryDark} />
-          <Text style={styles.doneBannerText}>
-            5 minutes complete — ready for next drill!
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.lg,
+  wrapper: {
+    gap: Spacing.md,
+  },
+  progressWrap: {
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  metaRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  containerHardCap: {
-    borderColor: Colors.dangerBorder,
+  eyebrow: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
   },
-  containerCapLocked: {
-    backgroundColor: Colors.dangerSoft,
-    borderColor: Colors.danger,
-    borderWidth: 2,
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 12,
   },
   segmentRow: {
     flexDirection: 'row',
-    width: '100%',
-    gap: 6,
-    marginBottom: Spacing.md,
+    gap: 7,
   },
   segmentTrack: {
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.surfaceSoft,
     overflow: 'hidden',
   },
   segmentFill: {
@@ -172,119 +367,80 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     width: '0%',
   },
-  segmentFillDone: {
-    width: '100%',
-    backgroundColor: Colors.primary,
-  },
-  metaRow: {
+  heroCard: {
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     flexDirection: 'row',
-    width: '100%',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    gap: Spacing.md,
   },
-  stepLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
-    color: Colors.inkSecondary,
+  leftCol: {
+    flex: 1,
+    gap: 8,
   },
-  statePill: {
+  badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.canvas,
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  rewardBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: Colors.inkMuted,
+  rewardBadgeText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 11.5,
   },
-  liveDotRunning: {
-    backgroundColor: Colors.primary,
-  },
-  liveDotDone: {
-    backgroundColor: Colors.amber,
-  },
-  stateText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.inkSecondary,
-  },
-  capPill: {
+  capInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
   },
-  capPillLocked: {
-    backgroundColor: Colors.danger,
-    borderColor: Colors.danger,
+  capDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  capPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.dangerDark,
-    letterSpacing: 0.4,
+  capInlineText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 11.5,
   },
-  capPillTextLocked: {
-    color: Colors.white,
+  drillHeadline: {
+    fontFamily: Fonts.serifBold,
+    fontSize: 21,
+    lineHeight: 25,
+    letterSpacing: -0.3,
   },
-  clockText: {
-    fontSize: 70,
-    fontWeight: '800',
-    color: Colors.ink,
+  cueLine: {
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13,
+    letterSpacing: 0.1,
+  },
+  dialContainer: {
+    width: DIAL_SIZE,
+    height: DIAL_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialTime: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 24,
+    lineHeight: 28,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-    marginTop: 4,
-    lineHeight: 78,
+    letterSpacing: -0.4,
   },
-  clockTextLocked: {
-    color: Colors.dangerDark,
-  },
-  capBanner: {
-    marginTop: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    width: '100%',
-  },
-  capBannerText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.dangerDark,
-    lineHeight: 18,
-  },
-  doneBanner: {
-    marginTop: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    width: '100%',
-  },
-  doneBannerText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+  dialCaption: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 9.5,
+    letterSpacing: 1.0,
+    marginTop: 1,
   },
 });

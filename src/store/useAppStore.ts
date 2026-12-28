@@ -22,6 +22,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
   hapticsEnabled: true,
   keepAwakeEnabled: true,
   notificationsEnabled: true,
+  themeMode: 'light',
 };
 
 interface AppStoreState {

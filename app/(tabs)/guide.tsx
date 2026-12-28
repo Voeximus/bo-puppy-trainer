@@ -15,15 +15,16 @@ import {
   VOCABULARY_GUIDE,
 } from '@/src/data/curriculum';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import { triggerLightHaptic } from '@/src/utils/feedback';
 
 export default function GuideScreen() {
+  const { palette, cardShadow } = useTheme();
   const openBiteProtocol = useAppStore((s) => s.openBiteProtocol);
   const preferences = useAppStore((s) => s.preferences);
   const profile = useAppStore((s) => s.profile);
 
-  // Start with "Yes" and "No" expanded so key markers are immediately glanceable
   const [expandedWords, setExpandedWords] = useState<Record<string, boolean>>({
     Yes: true,
     No: true,
@@ -38,45 +39,79 @@ export default function GuideScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      edges={['top']}
+    >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.pageTitle}>Protocols & Vocabulary</Text>
-          <Text style={styles.pageSub}>
-            Exact timing, neutral leash rules, and crate habits for {profile.name}.
+          <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
+            Protocols & Vocabulary
+          </Text>
+          <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
+            Exact marker timing, neutral leash rules, and crate habits for{' '}
+            {profile.name}.
           </Text>
         </View>
 
-        {/* 1-Tap Hero Card for 6-Step Hand-Biting Leash Protocol */}
+        {/* Calm Clay Terracotta Hero Card for 6-Step Hand-Biting Leash Protocol */}
         <Pressable
           onPress={() => {
             triggerLightHaptic(preferences);
             openBiteProtocol(null);
           }}
-          style={({ pressed }) => [styles.biteBanner, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.biteBanner,
+            { backgroundColor: palette.accentTerracottaTint },
+            cardShadow,
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Open full 6-Step Hand-Biting Leash Protocol checklist"
         >
-          <View style={styles.biteIconWrap}>
-            <Ionicons name="shield-checkmark" size={24} color={Colors.white} />
+          <View
+            style={[
+              styles.biteIconWrap,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          >
+            <Ionicons name="shield-checkmark" size={22} color="#FFFDF9" />
           </View>
           <View style={styles.biteTextWrap}>
-            <Text style={styles.biteEyebrow}>EMERGENCY CHECKLIST</Text>
-            <Text style={styles.biteTitle}>6-Step Hand-Biting Leash Protocol</Text>
-            <Text style={styles.biteDesc}>
-              Tap for full high-contrast checklist: house leash, calm “No”, 1 ft pressure, release, 2s wait, “Yes” + toy.
+            <Text
+              style={[
+                styles.biteEyebrow,
+                { color: palette.accentTerracottaInk },
+              ]}
+            >
+              CALM INTERVENTION CHECKLIST
+            </Text>
+            <Text style={[styles.biteTitle, { color: palette.inkPrimary }]}>
+              6-Step Hand-Biting Protocol
+            </Text>
+            <Text style={[styles.biteDesc, { color: palette.inkBody }]}>
+              House leash on · calm “No” · 1 ft pressure away · release · 2s
+              wait · “Yes” + active toy.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color={Colors.dangerDark} />
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={palette.accentTerracottaInk}
+          />
         </Pressable>
 
         {/* Marker & Cue Cheat Sheet */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Marker & Cue Cheat Sheet</Text>
-          <Text style={styles.sectionSub}>Tap any word to expand</Text>
+          <Text style={[styles.sectionTitle, { color: palette.inkPrimary }]}>
+            Marker & Cue Cheat Sheet
+          </Text>
+          <Text style={[styles.sectionSub, { color: palette.inkMuted }]}>
+            Tap any cue to expand timing & next step
+          </Text>
         </View>
 
         <View style={styles.vocabList}>
@@ -84,19 +119,26 @@ export default function GuideScreen() {
             const expanded = Boolean(expandedWords[entry.word]);
             const tagColor =
               entry.category === 'marker'
-                ? Colors.primary
+                ? palette.accentForestInk
                 : entry.category === 'release'
-                  ? Colors.amber
-                  : Colors.slate;
+                  ? palette.accentOchreInk
+                  : palette.accentSlate;
             const tagBg =
               entry.category === 'marker'
-                ? Colors.primarySoft
+                ? palette.accentForestTint
                 : entry.category === 'release'
-                  ? Colors.amberSoft
-                  : Colors.slateSoft;
+                  ? palette.accentOchreTint
+                  : palette.accentSlateTint;
 
             return (
-              <View key={entry.word} style={styles.vocabCard}>
+              <View
+                key={entry.word}
+                style={[
+                  styles.vocabCard,
+                  { backgroundColor: palette.bgCard },
+                  cardShadow,
+                ]}
+              >
                 <Pressable
                   onPress={() => toggleWord(entry.word)}
                   style={styles.vocabHeader}
@@ -105,9 +147,17 @@ export default function GuideScreen() {
                   accessibilityLabel={`${entry.word} cue card`}
                 >
                   <View style={styles.vocabTitleGroup}>
-                    <Text style={styles.vocabWord}>“{entry.word}”</Text>
-                    <View style={[styles.catBadge, { backgroundColor: tagBg }]}>
-                      <Text style={[styles.catBadgeText, { color: tagColor }]}>
+                    <Text
+                      style={[styles.vocabWord, { color: palette.inkPrimary }]}
+                    >
+                      “{entry.word}”
+                    </Text>
+                    <View
+                      style={[styles.catBadge, { backgroundColor: tagBg }]}
+                    >
+                      <Text
+                        style={[styles.catBadgeText, { color: tagColor }]}
+                      >
                         {entry.category.toUpperCase()}
                       </Text>
                     </View>
@@ -115,26 +165,68 @@ export default function GuideScreen() {
 
                   <Ionicons
                     name={expanded ? 'chevron-up' : 'chevron-down'}
-                    size={20}
-                    color={Colors.inkSecondary}
+                    size={19}
+                    color={palette.inkMuted}
                   />
                 </Pressable>
 
                 {expanded && (
                   <View style={styles.vocabBody}>
                     <View style={styles.vocabField}>
-                      <Text style={styles.fieldLabel}>ROLE</Text>
-                      <Text style={styles.fieldText}>{entry.role}</Text>
+                      <Text
+                        style={[styles.fieldLabel, { color: palette.inkMuted }]}
+                      >
+                        ROLE
+                      </Text>
+                      <Text
+                        style={[styles.fieldText, { color: palette.inkBody }]}
+                      >
+                        {entry.role}
+                      </Text>
                     </View>
                     <View style={styles.vocabField}>
-                      <Text style={styles.fieldLabel}>EXACT TIMING</Text>
-                      <Text style={styles.fieldText}>{entry.exactTiming}</Text>
-                    </View>
-                    <View style={[styles.vocabField, styles.nextActionField]}>
-                      <Text style={styles.fieldLabelAccent}>
-                        IMMEDIATE NEXT ACTION
+                      <Text
+                        style={[styles.fieldLabel, { color: palette.inkMuted }]}
+                      >
+                        EXACT TIMING
                       </Text>
-                      <Text style={styles.fieldText}>
+                      <Text
+                        style={[styles.fieldText, { color: palette.inkBody }]}
+                      >
+                        {entry.exactTiming}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.nextActionCallout,
+                        { backgroundColor: palette.accentForestCallout },
+                      ]}
+                    >
+                      <View style={styles.eyebrowDotRow}>
+                        <View
+                          style={[
+                            styles.tinyDot,
+                            { backgroundColor: palette.accentForest },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.fieldLabelAccent,
+                            { color: palette.accentForestInk },
+                          ]}
+                        >
+                          IMMEDIATE NEXT ACTION
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.fieldText,
+                          {
+                            color: palette.inkPrimary,
+                            fontFamily: Fonts.sansMedium,
+                          },
+                        ]}
+                      >
                         {entry.immediateNextAction}
                       </Text>
                     </View>
@@ -147,19 +239,50 @@ export default function GuideScreen() {
 
         {/* Crate Rules */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Crate Rules & Thresholds</Text>
+          <Text style={[styles.sectionTitle, { color: palette.inkPrimary }]}>
+            Crate Rules & Thresholds
+          </Text>
         </View>
 
         <View style={styles.rulesList}>
           {CRATE_RULES.map((rule) => (
-            <View key={rule.id} style={styles.ruleCard}>
-              <Text style={styles.ruleTitle}>{rule.title}</Text>
-              <Text style={styles.ruleSummary}>{rule.summary}</Text>
+            <View
+              key={rule.id}
+              style={[
+                styles.ruleCard,
+                { backgroundColor: palette.bgCard },
+                cardShadow,
+              ]}
+            >
+              <Text style={[styles.ruleTitle, { color: palette.inkPrimary }]}>
+                {rule.title}
+              </Text>
+              <Text style={[styles.ruleSummary, { color: palette.accentSlate }]}>
+                {rule.summary}
+              </Text>
               <View style={styles.ruleSteps}>
                 {rule.steps.map((step, i) => (
                   <View key={i} style={styles.ruleStepRow}>
-                    <Text style={styles.ruleStepNum}>{i + 1}.</Text>
-                    <Text style={styles.ruleStepText}>{step}</Text>
+                    <View
+                      style={[
+                        styles.stepCircle,
+                        { backgroundColor: palette.bgSoft },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.ruleStepNum,
+                          { color: palette.inkMuted },
+                        ]}
+                      >
+                        {i + 1}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[styles.ruleStepText, { color: palette.inkBody }]}
+                    >
+                      {step}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -169,24 +292,51 @@ export default function GuideScreen() {
 
         {/* Safe Chew Rotation */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Chew Rotation Inventory</Text>
+          <Text style={[styles.sectionTitle, { color: palette.inkPrimary }]}>
+            Chew Rotation Inventory
+          </Text>
         </View>
 
         <View style={styles.chewList}>
           {CHEW_ROTATION.map((chew) => (
-            <View key={chew.id} style={styles.chewCard}>
+            <View
+              key={chew.id}
+              style={[
+                styles.chewCard,
+                { backgroundColor: palette.bgCard },
+                cardShadow,
+              ]}
+            >
               <View style={styles.chewTop}>
-                <Ionicons name="nutrition-outline" size={18} color={Colors.amberDark} />
-                <Text style={styles.chewName}>{chew.name}</Text>
+                <View
+                  style={[
+                    styles.chewDot,
+                    { backgroundColor: palette.accentOchre },
+                  ]}
+                />
+                <Text style={[styles.chewName, { color: palette.inkPrimary }]}>
+                  {chew.name}
+                </Text>
               </View>
-              <Text style={styles.chewBest}>{chew.bestFor}</Text>
-              <View style={styles.safetyBox}>
+              <Text style={[styles.chewBest, { color: palette.inkBody }]}>
+                {chew.bestFor}
+              </Text>
+              <View
+                style={[
+                  styles.safetyBox,
+                  { backgroundColor: palette.accentSlateTint },
+                ]}
+              >
                 <Ionicons
                   name="information-circle-outline"
                   size={15}
-                  color={Colors.slate}
+                  color={palette.accentSlate}
                 />
-                <Text style={styles.safetyText}>{chew.safetyTip}</Text>
+                <Text
+                  style={[styles.safetyText, { color: palette.accentSlate }]}
+                >
+                  {chew.safetyTip}
+                </Text>
               </View>
             </View>
           ))}
@@ -199,7 +349,6 @@ export default function GuideScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   scrollContent: {
     padding: Spacing.lg,
@@ -208,26 +357,24 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     gap: 4,
+    paddingHorizontal: 4,
   },
   pageTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 28,
+    letterSpacing: -0.4,
   },
   pageSub: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.inkSecondary,
     lineHeight: 20,
   },
   biteBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1.5,
-    borderColor: Colors.dangerBorder,
-    borderRadius: Radii.lg,
-    padding: Spacing.lg,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     minHeight: TouchTarget.primary,
   },
   pressed: {
@@ -236,60 +383,52 @@ const styles = StyleSheet.create({
   biteIconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: Colors.danger,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   biteTextWrap: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   biteEyebrow: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
     letterSpacing: 0.9,
-    color: Colors.danger,
   },
   biteTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.dangerDark,
+    fontFamily: Fonts.serifBold,
+    fontSize: 18,
   },
   biteDesc: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 13,
-    color: Colors.inkSecondary,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+    gap: 2,
+    paddingHorizontal: 4,
     marginBottom: -Spacing.sm,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 20,
+    letterSpacing: -0.25,
   },
   sectionSub: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
   vocabList: {
-    gap: Spacing.sm,
+    gap: Spacing.sm + 2,
   },
   vocabCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radii.card,
     overflow: 'hidden',
   },
   vocabHeader: {
-    minHeight: TouchTarget.comfortable,
-    paddingHorizontal: Spacing.lg,
+    minHeight: TouchTarget.comfortable + 2,
+    paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,138 +437,142 @@ const styles = StyleSheet.create({
   vocabTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.sm + 2,
   },
   vocabWord: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 19,
   },
   catBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: Radii.pill,
   },
   catBadgeText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 10,
-    fontWeight: '800',
     letterSpacing: 0.7,
   },
   vocabBody: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.xl,
     gap: Spacing.md,
-    backgroundColor: '#FCFBF8',
   },
   vocabField: {
-    gap: 3,
+    gap: 4,
   },
-  nextActionField: {
-    backgroundColor: Colors.primarySoft,
-    padding: Spacing.md,
-    borderRadius: Radii.md,
+  nextActionCallout: {
+    padding: Spacing.lg,
+    borderRadius: Radii.inner,
+    gap: 5,
+  },
+  eyebrowDotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tinyDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   fieldLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
     letterSpacing: 0.9,
-    color: Colors.inkMuted,
   },
   fieldLabelAccent: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
     letterSpacing: 0.9,
-    color: Colors.primaryDark,
   },
   fieldText: {
-    fontSize: 14,
-    color: Colors.ink,
-    lineHeight: 20,
-    fontWeight: '500',
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.8,
+    lineHeight: 20.5,
   },
   rulesList: {
     gap: Spacing.md,
   },
   ruleCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
+    gap: Spacing.sm + 2,
   },
   ruleTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifSemi,
+    fontSize: 18,
   },
   ruleSummary: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.slate,
-    lineHeight: 19,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 13.5,
+    lineHeight: 19.5,
   },
   ruleSteps: {
-    gap: 6,
-    marginTop: 2,
+    gap: 9,
+    marginTop: 4,
   },
   ruleStepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 7,
+    gap: 10,
+  },
+  stepCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
   },
   ruleStepNum: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.primary,
-    width: 16,
+    fontFamily: Fonts.sansBold,
+    fontSize: 11,
   },
   ruleStepText: {
     flex: 1,
-    fontSize: 13,
-    color: Colors.inkSecondary,
-    lineHeight: 19,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
   },
   chewList: {
     gap: Spacing.md,
   },
   chewCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
+    gap: Spacing.sm + 2,
   },
   chewTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
+  },
+  chewDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   chewName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifSemi,
+    fontSize: 17.5,
   },
   chewBest: {
-    fontSize: 14,
-    color: Colors.inkSecondary,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 13.8,
     lineHeight: 20,
   },
   safetyBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
-    backgroundColor: Colors.slateSoft,
-    borderRadius: Radii.sm,
-    padding: Spacing.sm,
+    gap: 7,
+    borderRadius: Radii.inner - 2,
+    padding: Spacing.md,
   },
   safetyText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.slate,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
     lineHeight: 18,
   },
 });

@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Radii, Spacing } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import type { DailyBiteStat } from '@/src/types/models';
 
 interface BiteTrendChartProps {
@@ -10,32 +11,63 @@ interface BiteTrendChartProps {
 }
 
 export function BiteTrendChart({ stats }: BiteTrendChartProps) {
+  const { palette, cardShadow } = useTheme();
   const totalRedirects = stats.reduce((s, d) => s + d.biteRedirects, 0);
   const totalOvertired = stats.reduce((s, d) => s + d.overtiredEnds, 0);
   const maxRedirects = Math.max(4, ...stats.map((d) => d.biteRedirects));
 
   return (
-    <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Bite-Control Trend</Text>
-          <Text style={styles.subtitle}>
-            Daily bite redirects & overtired crate ends
-          </Text>
-        </View>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: palette.bgCard },
+        cardShadow,
+      ]}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: palette.inkPrimary }]}>
+          Bite-Control Trend
+        </Text>
+        <Text style={[styles.subtitle, { color: palette.inkMuted }]}>
+          Daily leash redirects & overtired crate rests
+        </Text>
       </View>
 
       <View style={styles.summaryRow}>
-        <View style={styles.metricPillRed}>
-          <Ionicons name="hand-left" size={14} color={Colors.dangerDark} />
-          <Text style={styles.metricRedText}>
+        <View
+          style={[
+            styles.metricPill,
+            { backgroundColor: palette.accentTerracottaTint },
+          ]}
+        >
+          <View
+            style={[
+              styles.metricDot,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          />
+          <Text
+            style={[
+              styles.metricText,
+              { color: palette.accentTerracottaInk },
+            ]}
+          >
             {totalRedirects} redirects
           </Text>
         </View>
-        <View style={styles.metricPillAmber}>
-          <Ionicons name="moon" size={14} color={Colors.amberDark} />
-          <Text style={styles.metricAmberText}>
-            {totalOvertired} overtired stops
+        <View
+          style={[
+            styles.metricPill,
+            { backgroundColor: palette.accentOchreTint },
+          ]}
+        >
+          <Ionicons
+            name="moon-outline"
+            size={13}
+            color={palette.accentOchreInk}
+          />
+          <Text style={[styles.metricText, { color: palette.accentOchreInk }]}>
+            {totalOvertired} overtired rests
           </Text>
         </View>
       </View>
@@ -44,33 +76,71 @@ export function BiteTrendChart({ stats }: BiteTrendChartProps) {
         {stats.map((day) => {
           const barHeight =
             day.biteRedirects > 0
-              ? Math.max(10, Math.round((day.biteRedirects / maxRedirects) * 86))
+              ? Math.max(
+                  10,
+                  Math.round((day.biteRedirects / maxRedirects) * 84)
+                )
               : 4;
           return (
             <View key={day.dateISO} style={styles.barCol}>
-              <Text style={styles.barValue}>
+              <Text
+                style={[
+                  styles.barValue,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
                 {day.biteRedirects > 0 ? day.biteRedirects : ''}
               </Text>
-              <View style={styles.barTrack}>
+              <View
+                style={[
+                  styles.barTrack,
+                  { backgroundColor: palette.bgSoft },
+                ]}
+              >
                 <View
                   style={[
                     styles.barFill,
-                    { height: barHeight },
-                    day.biteRedirects === 0 && styles.barFillZero,
+                    {
+                      height: barHeight,
+                      backgroundColor:
+                        day.biteRedirects > 0
+                          ? palette.accentTerracotta
+                          : palette.bgSubtleTrack,
+                    },
                   ]}
                 />
               </View>
-              <Text style={styles.barDayLabel}>{day.dayShort}</Text>
+              <Text style={[styles.barDayLabel, { color: palette.inkMuted }]}>
+                {day.dayShort}
+              </Text>
               <View style={styles.overtiredRow}>
                 {day.overtiredEnds > 0 ? (
-                  <View style={styles.moonBadge}>
-                    <Ionicons name="moon" size={10} color={Colors.amberDark} />
-                    <Text style={styles.moonBadgeText}>
+                  <View
+                    style={[
+                      styles.moonBadge,
+                      { backgroundColor: palette.accentOchreTint },
+                    ]}
+                  >
+                    <Ionicons
+                      name="moon"
+                      size={10}
+                      color={palette.accentOchreInk}
+                    />
+                    <Text
+                      style={[
+                        styles.moonBadgeText,
+                        { color: palette.accentOchreInk },
+                      ]}
+                    >
                       {day.overtiredEnds}
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.emptyDash}>–</Text>
+                  <Text
+                    style={[styles.emptyDash, { color: palette.inkMuted }]}
+                  >
+                    ·
+                  </Text>
                 )}
               </View>
             </View>
@@ -78,8 +148,9 @@ export function BiteTrendChart({ stats }: BiteTrendChartProps) {
         })}
       </View>
 
-      <Text style={styles.footerTip}>
-        Goal: watch coral redirect bars shrink week over week as Boring Hands & 3-in/3-out crate naps take hold.
+      <Text style={[styles.footerTip, { color: palette.inkMuted }]}>
+        Goal: watch terracotta redirect bars shrink week over week as Boring
+        Hands & 3-in/3-out crate naps take hold.
       </Text>
     </View>
   );
@@ -87,64 +158,42 @@ export function BiteTrendChart({ stats }: BiteTrendChartProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     gap: Spacing.md,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+  header: {
+    gap: 2,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifSemi,
+    fontSize: 17,
   },
   subtitle: {
-    fontSize: 12,
-    color: Colors.inkMuted,
-    marginTop: 2,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
   },
   summaryRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
   },
-  metricPillRed: {
+  metricPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    paddingHorizontal: 10,
+    gap: 6,
+    paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: Radii.pill,
   },
-  metricRedText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.dangerDark,
+  metricDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  metricPillAmber: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-  },
-  metricAmberText: {
+  metricText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 12,
-    fontWeight: '800',
-    color: Colors.amberDark,
   },
   chartArea: {
     flexDirection: 'row',
@@ -157,35 +206,28 @@ const styles = StyleSheet.create({
   barCol: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   barValue: {
+    fontFamily: Fonts.sansBold,
     fontSize: 11,
-    fontWeight: '800',
-    color: Colors.dangerDark,
     height: 14,
     fontVariant: ['tabular-nums'],
   },
   barTrack: {
     width: '72%',
-    height: 90,
-    backgroundColor: Colors.canvas,
-    borderRadius: 6,
+    height: 88,
+    borderRadius: 8,
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
   barFill: {
     width: '100%',
-    backgroundColor: Colors.danger,
-    borderRadius: 6,
-  },
-  barFillZero: {
-    backgroundColor: Colors.border,
+    borderRadius: 8,
   },
   barDayLabel: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 11,
-    fontWeight: '700',
-    color: Colors.inkSecondary,
   },
   overtiredRow: {
     height: 20,
@@ -196,23 +238,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    backgroundColor: Colors.amberSoft,
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: Radii.pill,
   },
   moonBadgeText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 10,
-    fontWeight: '800',
-    color: Colors.amberDark,
   },
   emptyDash: {
-    fontSize: 11,
-    color: Colors.borderStrong,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12,
+    opacity: 0.45,
   },
   footerTip: {
-    fontSize: 12,
-    color: Colors.inkSecondary,
-    lineHeight: 18,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 19,
   },
 });

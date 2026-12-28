@@ -1,3 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
+import {
+  Fraunces_600SemiBold,
+  Fraunces_700Bold,
+} from '@expo-google-fonts/fraunces';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +19,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BiteProtocolModal } from '@/src/components/BiteProtocolModal';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors } from '@/src/theme/tokens';
+import { LightPalette } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -20,19 +33,41 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const hydrated = useAppStore((s) => s.hydrated);
   const initialize = useAppStore((s) => s.initialize);
+  const { palette, isDark } = useTheme();
+
+  const [fontsLoaded] = useFonts({
+    Fraunces_600SemiBold,
+    Fraunces_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    ...Ionicons.font,
+  });
 
   useEffect(() => {
-    initialize().finally(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    });
+    initialize();
   }, [initialize]);
 
-  if (!hydrated) {
+  useEffect(() => {
+    if (hydrated && fontsLoaded) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [hydrated, fontsLoaded]);
+
+  if (!hydrated || !fontsLoaded) {
     return (
       <SafeAreaProvider>
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading Bo’s Training Plan…</Text>
+        <View
+          style={[
+            styles.loadingWrap,
+            { backgroundColor: LightPalette.bgCanvas },
+          ]}
+        >
+          <ActivityIndicator size="large" color={LightPalette.accentForest} />
+          <Text style={[styles.loadingText, { color: LightPalette.inkMuted }]}>
+            Preparing Bo’s Routine…
+          </Text>
         </View>
       </SafeAreaProvider>
     );
@@ -40,8 +75,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: palette.bgCanvas },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="session/[blockId]"
@@ -60,14 +100,12 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   loadingWrap: {
     flex: 1,
-    backgroundColor: Colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   loadingText: {
     fontSize: 15,
-    fontWeight: '700',
-    color: Colors.inkSecondary,
+    fontWeight: '600',
   },
 });

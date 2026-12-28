@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 import type {
   BlockCompletionStatus,
   BlockTemplate,
@@ -25,6 +26,7 @@ export function BlockCard({
   latestSession,
   onStart,
 }: BlockCardProps) {
+  const { palette, cardShadow } = useTheme();
   const hasHardCap = block.drills.some((d) => d.hardCapEnforced);
   const isDone = status === 'completed';
   const isPartial = status === 'partial';
@@ -40,24 +42,30 @@ export function BlockCard({
     <View
       style={[
         styles.card,
-        isDone && styles.cardDone,
-        isPartial && styles.cardPartial,
+        { backgroundColor: palette.bgCard },
+        cardShadow,
       ]}
     >
       <View style={styles.topRow}>
         <View style={styles.titleWrap}>
-          <View style={styles.orderRow}>
-            <Text style={styles.slotNumber}>BLOCK {block.order}</Text>
-            <Text style={styles.timeText}>• {formatTime12h(scheduledTimeHHMM)}</Text>
-          </View>
-          <Text style={styles.title}>{block.title}</Text>
+          <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>
+            BLOCK {block.order}  ·  {formatTime12h(scheduledTimeHHMM)}
+          </Text>
+          <Text style={[styles.title, { color: palette.inkPrimary }]}>
+            {block.title}
+          </Text>
         </View>
 
         <View
           style={[
             styles.statusPill,
-            isDone && styles.statusPillDone,
-            isPartial && styles.statusPillPartial,
+            {
+              backgroundColor: isDone
+                ? palette.accentForestTint
+                : isPartial
+                  ? palette.accentOchreTint
+                  : palette.bgSoft,
+            },
           ]}
         >
           <Ionicons
@@ -66,22 +74,27 @@ export function BlockCard({
                 ? 'checkmark-circle'
                 : isPartial
                   ? 'time'
-                  : 'ellipse-outline'
+                  : 'time-outline'
             }
-            size={15}
+            size={14}
             color={
               isDone
-                ? Colors.primaryDark
+                ? palette.accentForestInk
                 : isPartial
-                  ? Colors.amberDark
-                  : Colors.inkMuted
+                  ? palette.accentOchreInk
+                  : palette.inkMuted
             }
           />
           <Text
             style={[
               styles.statusText,
-              isDone && styles.statusTextDone,
-              isPartial && styles.statusTextPartial,
+              {
+                color: isDone
+                  ? palette.accentForestInk
+                  : isPartial
+                    ? palette.accentOchreInk
+                    : palette.inkMuted,
+              },
             ]}
           >
             {isDone ? 'Done' : isPartial ? 'Partial' : '15 min'}
@@ -89,36 +102,57 @@ export function BlockCard({
         </View>
       </View>
 
-      <View style={styles.badgesRow}>
-        {block.usesMealKibble && (
-          <View style={styles.mealBadge}>
-            <Ionicons name="restaurant-outline" size={13} color={Colors.amberDark} />
-            <Text style={styles.mealBadgeText}>
-              {block.windowLabel} Kibble
-            </Text>
-          </View>
-        )}
-        {hasHardCap && (
-          <View style={styles.capBadge}>
-            <Ionicons name="shield-checkmark-outline" size={13} color={Colors.dangerDark} />
-            <Text style={styles.capBadgeText}>Strict 5m Cap</Text>
-          </View>
-        )}
-        {!block.usesMealKibble && (
-          <View style={styles.windowBadge}>
-            <Text style={styles.windowBadgeText}>{block.windowLabel}</Text>
-          </View>
-        )}
-      </View>
+      {(block.usesMealKibble || hasHardCap) && (
+        <View style={styles.badgesRow}>
+          {block.usesMealKibble && (
+            <View
+              style={[
+                styles.mealBadge,
+                { backgroundColor: palette.accentOchreTint },
+              ]}
+            >
+              <Text
+                style={[styles.mealBadgeText, { color: palette.accentOchreInk }]}
+              >
+                {block.windowLabel} Kibble
+              </Text>
+            </View>
+          )}
+          {hasHardCap && (
+            <View style={styles.capInline}>
+              <View
+                style={[
+                  styles.capDot,
+                  { backgroundColor: palette.accentTerracotta },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.capText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                Strict 5m Cap
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
-      <View style={styles.drillList}>
+      {/* Concentric 16px soft inset drill preview */}
+      <View style={[styles.drillList, { backgroundColor: palette.bgSoft }]}>
         {block.drills.map((drill, idx) => (
           <View key={drill.id} style={styles.drillRow}>
-            <Text style={styles.drillIndex}>{idx + 1}.</Text>
-            <Text style={styles.drillText} numberOfLines={1}>
+            <Text style={[styles.drillIndex, { color: palette.accentForest }]}>
+              {idx + 1}
+            </Text>
+            <Text
+              style={[styles.drillText, { color: palette.inkBody }]}
+              numberOfLines={1}
+            >
               {drill.shortTitle}
             </Text>
-            <Text style={styles.drillMins}>
+            <Text style={[styles.drillMins, { color: palette.inkMuted }]}>
               {Math.round(drill.durationSeconds / 60)}m
             </Text>
           </View>
@@ -126,11 +160,18 @@ export function BlockCard({
       </View>
 
       {latestSession && (
-        <View style={styles.lastLogBar}>
-          <Text style={styles.lastLogText}>
-            Logged: {latestSession.mood.toUpperCase()} • {loggedReps} clean reps
-            {loggedRedirects > 0 ? ` • ${loggedRedirects} bite redirects` : ''}
-            {latestSession.endedEarlyOvertired ? ' • Crate nap' : ''}
+        <View
+          style={[
+            styles.lastLogBar,
+            { backgroundColor: palette.accentForestCallout },
+          ]}
+        >
+          <Text
+            style={[styles.lastLogText, { color: palette.accentForestInk }]}
+          >
+            Logged: {latestSession.mood} · {loggedReps} clean reps
+            {loggedRedirects > 0 ? ` · ${loggedRedirects} redirects` : ''}
+            {latestSession.endedEarlyOvertired ? ' · Crate rest' : ''}
           </Text>
         </View>
       )}
@@ -139,7 +180,11 @@ export function BlockCard({
         onPress={onStart}
         style={({ pressed }) => [
           styles.startBtn,
-          isDone && styles.startBtnSecondary,
+          {
+            backgroundColor: isDone
+              ? palette.accentForestTint
+              : palette.accentForest,
+          },
           pressed && styles.startBtnPressed,
         ]}
         accessibilityRole="button"
@@ -147,13 +192,15 @@ export function BlockCard({
       >
         <Ionicons
           name={isDone ? 'refresh' : 'play'}
-          size={18}
-          color={isDone ? Colors.primaryDark : Colors.white}
+          size={17}
+          color={isDone ? palette.accentForestInk : palette.inkOnAccent}
         />
         <Text
           style={[
             styles.startBtnText,
-            isDone && styles.startBtnTextSecondary,
+            {
+              color: isDone ? palette.accentForestInk : palette.inkOnAccent,
+            },
           ]}
         >
           {isDone
@@ -169,20 +216,9 @@ export function BlockCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  cardDone: {
-    borderColor: Colors.primaryBorder,
-    backgroundColor: '#FAFDFB',
-  },
-  cardPartial: {
-    borderColor: Colors.amberBorder,
-    backgroundColor: '#FFFDF9',
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
+    gap: Spacing.md,
   },
   topRow: {
     flexDirection: 'row',
@@ -192,168 +228,109 @@ const styles = StyleSheet.create({
   },
   titleWrap: {
     flex: 1,
+    gap: 3,
   },
-  orderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 2,
-  },
-  slotNumber: {
+  eyebrow: {
+    fontFamily: Fonts.sansBold,
     fontSize: 11,
-    fontWeight: '800',
     letterSpacing: 0.9,
-    color: Colors.primary,
-  },
-  timeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkMuted,
   },
   title: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 21,
+    lineHeight: 26,
+    letterSpacing: -0.25,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
+    gap: 5,
+    paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceSoft,
-  },
-  statusPillDone: {
-    backgroundColor: Colors.primarySoft,
-  },
-  statusPillPartial: {
-    backgroundColor: Colors.amberSoft,
   },
   statusText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.inkSecondary,
-  },
-  statusTextDone: {
-    color: Colors.primaryDark,
-  },
-  statusTextPartial: {
-    color: Colors.amberDark,
   },
   badgesRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 10,
+    marginTop: -4,
   },
   mealBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.amberSoft,
-    borderWidth: 1,
-    borderColor: Colors.amberBorder,
-    paddingHorizontal: 9,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
   mealBadgeText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.amberDark,
   },
-  capBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  capBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.dangerDark,
-  },
-  windowBadge: {
-    backgroundColor: Colors.surfaceSoft,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  windowBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.inkSecondary,
-  },
-  drillList: {
-    backgroundColor: Colors.canvas,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: 5,
-  },
-  drillRow: {
+  capInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
+  capDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  capText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 12,
+  },
+  drillList: {
+    borderRadius: Radii.inner,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: Spacing.sm + 3,
+    gap: 7,
+  },
+  drillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   drillIndex: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.primary,
-    width: 16,
+    fontFamily: Fonts.sansBold,
+    fontSize: 12.5,
+    width: 14,
   },
   drillText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.ink,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 13.5,
   },
   drillMins: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 12,
-    fontWeight: '700',
-    color: Colors.inkMuted,
     fontVariant: ['tabular-nums'],
   },
   lastLogBar: {
-    backgroundColor: Colors.primarySoft,
-    borderRadius: Radii.sm,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
+    borderRadius: Radii.inner - 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
   },
   lastLogText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.primaryDark,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
   startBtn: {
-    marginTop: 2,
     minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  startBtnSecondary: {
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-  },
   startBtnPressed: {
     opacity: 0.86,
   },
   startBtnText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.white,
-  },
-  startBtnTextSecondary: {
-    color: Colors.primaryDark,
+    fontFamily: Fonts.sansBold,
+    fontSize: 15,
   },
 });

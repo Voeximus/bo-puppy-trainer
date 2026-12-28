@@ -1,6 +1,7 @@
 export type BlockSlot = 'morning' | 'midday' | 'afternoon' | 'evening';
 export type SessionMood = 'calm' | 'distracted' | 'overtired';
 export type RewardType = 'food' | 'toy' | 'chew';
+export type ThemeMode = 'light' | 'dark';
 
 export interface DogProfile {
   id: string;
@@ -17,6 +18,7 @@ export interface AppPreferences {
   hapticsEnabled: boolean;
   keepAwakeEnabled: boolean;
   notificationsEnabled: boolean;
+  themeMode: ThemeMode;
 }
 
 export interface DrillTemplate {

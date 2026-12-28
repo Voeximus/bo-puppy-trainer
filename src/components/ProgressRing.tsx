@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 
-import { Colors } from '@/src/theme/tokens';
+import { Fonts, Radii } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
 
 interface ProgressRingProps {
   minutesCompleted: number;
@@ -18,9 +19,10 @@ export function ProgressRing({
   minutesGoal = 60,
   blocksCompleted,
   blocksGoal = 4,
-  size = 132,
-  strokeWidth = 11,
+  size = 122,
+  strokeWidth = 9,
 }: ProgressRingProps) {
+  const { palette } = useTheme();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const ratio = Math.max(0, Math.min(1, minutesCompleted / minutesGoal));
@@ -38,7 +40,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={Colors.surfaceSoft}
+          stroke={palette.bgSubtleTrack}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -47,7 +49,7 @@ export function ProgressRing({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={ratio >= 1 ? Colors.primaryDark : Colors.primary}
+            stroke={palette.accentForest}
             strokeWidth={strokeWidth}
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={strokeDashoffset}
@@ -57,13 +59,24 @@ export function ProgressRing({
         </G>
       </Svg>
       <View style={styles.center}>
-        <Text style={styles.minutesValue}>
+        <Text style={[styles.minutesValue, { color: palette.inkPrimary }]}>
           {minutesCompleted}
-          <Text style={styles.minutesGoal}>/{minutesGoal}</Text>
+          <Text style={[styles.minutesGoal, { color: palette.inkMuted }]}>
+            /{minutesGoal}
+          </Text>
         </Text>
-        <Text style={styles.minutesUnit}>min</Text>
-        <View style={styles.blocksPill}>
-          <Text style={styles.blocksText}>
+        <Text style={[styles.minutesUnit, { color: palette.inkMuted }]}>
+          MIN
+        </Text>
+        <View
+          style={[
+            styles.blocksPill,
+            { backgroundColor: palette.accentForestTint },
+          ]}
+        >
+          <Text
+            style={[styles.blocksText, { color: palette.accentForestInk }]}
+          >
             {blocksCompleted}/{blocksGoal} blocks
           </Text>
         </View>
@@ -83,36 +96,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   minutesValue: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.sansBold,
+    fontSize: 24,
     fontVariant: ['tabular-nums'],
-    lineHeight: 28,
+    lineHeight: 27,
   },
   minutesGoal: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.inkMuted,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14,
   },
   minutesUnit: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.inkSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    fontFamily: Fonts.sansBold,
+    fontSize: 9.5,
+    letterSpacing: 1.0,
     marginTop: 1,
   },
   blocksPill: {
     marginTop: 4,
-    backgroundColor: Colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 999,
+    borderRadius: Radii.pill,
   },
   blocksText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primaryDark,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 10.5,
     fontVariant: ['tabular-nums'],
   },
 });

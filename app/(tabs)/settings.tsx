@@ -14,8 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { InstallAppCard } from '@/src/components/InstallAppCard';
 import { BLOCK_TEMPLATES } from '@/src/data/curriculum';
 import { useAppStore } from '@/src/store/useAppStore';
-import { Colors, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
-import type { BlockSlot } from '@/src/types/models';
+import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
+import { useTheme } from '@/src/theme/useTheme';
+import type { BlockSlot, ThemeMode } from '@/src/types/models';
 import {
   addDaysISO,
   calculateAgeInWeeks,
@@ -39,6 +40,7 @@ function shiftHHMM(hhmm: string, deltaMinutes: number): string {
 }
 
 export default function SettingsScreen() {
+  const { palette, cardShadow, mode } = useTheme();
   const profile = useAppStore((s) => s.profile);
   const preferences = useAppStore((s) => s.preferences);
   const sessions = useAppStore((s) => s.sessions);
@@ -100,28 +102,130 @@ export default function SettingsScreen() {
     await resyncReminders();
   };
 
+  const handleSelectTheme = async (nextMode: ThemeMode) => {
+    triggerLightHaptic(preferences);
+    await updatePreferences({ themeMode: nextMode });
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
+      edges={['top']}
+    >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerBlock}>
-          <Text style={styles.pageTitle}>Profile & Settings</Text>
-          <Text style={styles.pageSub}>
-            Customize {profile.name}’s schedule, reminders, and hands-free cues.
+          <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
+            Profile & Settings
+          </Text>
+          <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
+            Customize {profile.name}’s schedule, appearance, and hands-free cues.
           </Text>
         </View>
 
         <InstallAppCard />
 
+        {/* Appearance Mode: Warm Botanical Light vs Evening Calm Dark */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+              Appearance
+            </Text>
+            <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
+              Switch to Evening Calm for low-light crate wind-downs
+            </Text>
+          </View>
+
+          <View style={styles.themeRow}>
+            {(
+              [
+                {
+                  key: 'light',
+                  label: 'Warm Botanical',
+                  sub: 'Daylight linen',
+                  icon: 'sunny-outline',
+                },
+                {
+                  key: 'dark',
+                  label: 'Evening Calm',
+                  sub: 'Crate dark mode',
+                  icon: 'moon-outline',
+                },
+              ] as const
+            ).map((opt) => {
+              const active = mode === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => handleSelectTheme(opt.key)}
+                  style={({ pressed }) => [
+                    styles.themeOption,
+                    {
+                      backgroundColor: active
+                        ? palette.accentForestTint
+                        : palette.bgSoft,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${opt.label} theme`}
+                >
+                  <Ionicons
+                    name={opt.icon}
+                    size={20}
+                    color={
+                      active ? palette.accentForestInk : palette.inkMuted
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.themeOptionLabel,
+                      {
+                        color: active
+                          ? palette.accentForestInk
+                          : palette.inkPrimary,
+                      },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                  <Text
+                    style={[styles.themeOptionSub, { color: palette.inkMuted }]}
+                  >
+                    {opt.sub}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Dog Profile */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Dog Profile</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+            Dog Profile
+          </Text>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>PUPPY NAME</Text>
+            <Text style={[styles.fieldLabel, { color: palette.inkMuted }]}>
+              PUPPY NAME
+            </Text>
             <TextInput
               value={nameDraft}
               onChangeText={(t) => {
@@ -129,17 +233,35 @@ export default function SettingsScreen() {
                 setProfileSaved(false);
               }}
               placeholder="Bo"
-              placeholderTextColor={Colors.inkMuted}
-              style={styles.input}
+              placeholderTextColor={palette.inkMuted}
+              style={[
+                styles.input,
+                { backgroundColor: palette.bgSoft, color: palette.inkPrimary },
+              ]}
             />
           </View>
 
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
-              <Text style={styles.fieldLabel}>BIRTHDATE (YYYY-MM-DD)</Text>
-              <Text style={styles.ageTag}>
-                {age.weeks} wks{age.remainingDays > 0 ? ` ${age.remainingDays}d` : ''} old
+              <Text style={[styles.fieldLabel, { color: palette.inkMuted }]}>
+                BIRTHDATE (YYYY-MM-DD)
               </Text>
+              <View
+                style={[
+                  styles.ageTag,
+                  { backgroundColor: palette.accentForestTint },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.ageTagText,
+                    { color: palette.accentForestInk },
+                  ]}
+                >
+                  {age.weeks} wks
+                  {age.remainingDays > 0 ? ` ${age.remainingDays}d` : ''} old
+                </Text>
+              </View>
             </View>
             <TextInput
               value={birthDraft}
@@ -148,27 +270,50 @@ export default function SettingsScreen() {
                 setProfileSaved(false);
               }}
               placeholder="YYYY-MM-DD"
-              placeholderTextColor={Colors.inkMuted}
-              style={styles.input}
+              placeholderTextColor={palette.inkMuted}
+              style={[
+                styles.input,
+                { backgroundColor: palette.bgSoft, color: palette.inkPrimary },
+              ]}
             />
             <View style={styles.quickAgeRow}>
               <Pressable
                 onPress={() => handleAdjustBirthWeeks(-1)}
-                style={styles.smallStepBtn}
+                style={[
+                  styles.smallStepBtn,
+                  { backgroundColor: palette.bgSoft },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Make puppy 1 week older"
               >
-                <Text style={styles.smallStepText}>+1 wk older</Text>
+                <Text
+                  style={[styles.smallStepText, { color: palette.inkPrimary }]}
+                >
+                  +1 wk older
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() => handleAdjustBirthWeeks(1)}
-                style={styles.smallStepBtn}
+                style={[
+                  styles.smallStepBtn,
+                  { backgroundColor: palette.bgSoft },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Make puppy 1 week younger"
               >
-                <Text style={styles.smallStepText}>-1 wk younger</Text>
+                <Text
+                  style={[styles.smallStepText, { color: palette.inkPrimary }]}
+                >
+                  -1 wk younger
+                </Text>
               </Pressable>
             </View>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>BREED / TRAINING NOTES</Text>
+            <Text style={[styles.fieldLabel, { color: palette.inkMuted }]}>
+              BREED / TRAINING NOTES
+            </Text>
             <TextInput
               value={breedDraft}
               onChangeText={(t) => {
@@ -176,30 +321,48 @@ export default function SettingsScreen() {
                 setProfileSaved(false);
               }}
               placeholder="Breed, kibble portion, favorite tug toy..."
-              placeholderTextColor={Colors.inkMuted}
+              placeholderTextColor={palette.inkMuted}
               multiline
-              style={[styles.input, styles.multilineInput]}
+              style={[
+                styles.input,
+                styles.multilineInput,
+                { backgroundColor: palette.bgSoft, color: palette.inkPrimary },
+              ]}
             />
           </View>
 
           <Pressable
             onPress={handleSaveProfile}
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { backgroundColor: palette.accentForest },
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Save dog profile"
           >
-            <Text style={styles.primaryBtnText}>
-              {profileSaved ? 'Profile Saved ✓' : 'Save Profile'}
+            <Text
+              style={[styles.primaryBtnText, { color: palette.inkOnAccent }]}
+            >
+              {profileSaved ? 'Profile Saved' : 'Save Profile'}
             </Text>
           </Pressable>
         </View>
 
         {/* Daily Block Schedule & Local Reminders */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
-              <Text style={styles.cardTitle}>Daily Block Reminders</Text>
-              <Text style={styles.switchSub}>
+              <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+                Daily Block Reminders
+              </Text>
+              <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
                 Local offline push alerts for all 4 training blocks
               </Text>
             </View>
@@ -208,17 +371,27 @@ export default function SettingsScreen() {
               onValueChange={(val) =>
                 updatePreferences({ notificationsEnabled: val })
               }
-              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
-              thumbColor={Colors.white}
+              trackColor={{
+                false: palette.bgSubtleTrack,
+                true: palette.accentForest,
+              }}
+              thumbColor="#FFFDF9"
             />
           </View>
 
           <View style={styles.scheduleList}>
             {BLOCK_TEMPLATES.map((block) => (
-              <View key={block.id} style={styles.timeRow}>
+              <View
+                key={block.id}
+                style={[styles.timeRow, { backgroundColor: palette.bgSoft }]}
+              >
                 <View style={styles.timeInfo}>
-                  <Text style={styles.timeTitle}>{block.title}</Text>
-                  <Text style={styles.timeSub}>
+                  <Text
+                    style={[styles.timeTitle, { color: palette.inkPrimary }]}
+                  >
+                    {block.title}
+                  </Text>
+                  <Text style={[styles.timeSub, { color: palette.inkMuted }]}>
                     {block.usesMealKibble
                       ? `${block.windowLabel} meal kibble`
                       : block.windowLabel}
@@ -228,35 +401,51 @@ export default function SettingsScreen() {
                 <View style={styles.timeStepper}>
                   <Pressable
                     onPress={() => handleShiftSlotTime(block.slot, -15)}
-                    style={styles.stepIconBtn}
+                    style={[
+                      styles.stepIconBtn,
+                      { backgroundColor: palette.bgCard },
+                    ]}
                     accessibilityRole="button"
                     accessibilityLabel={`Move ${block.title} 15 minutes earlier`}
                   >
-                    <Ionicons name="remove" size={18} color={Colors.ink} />
+                    <Ionicons
+                      name="remove"
+                      size={17}
+                      color={palette.inkPrimary}
+                    />
                   </Pressable>
-                  <Text style={styles.timeValue}>
+                  <Text
+                    style={[styles.timeValue, { color: palette.inkPrimary }]}
+                  >
                     {formatTime12h(profile.blockReminderTimes[block.slot])}
                   </Text>
                   <Pressable
                     onPress={() => handleShiftSlotTime(block.slot, 15)}
-                    style={styles.stepIconBtn}
+                    style={[
+                      styles.stepIconBtn,
+                      { backgroundColor: palette.bgCard },
+                    ]}
                     accessibilityRole="button"
                     accessibilityLabel={`Move ${block.title} 15 minutes later`}
                   >
-                    <Ionicons name="add" size={18} color={Colors.ink} />
+                    <Ionicons name="add" size={17} color={palette.inkPrimary} />
                   </Pressable>
                 </View>
               </View>
             ))}
           </View>
 
-          <View style={styles.divider} />
+          <View
+            style={[styles.divider, { backgroundColor: palette.hairline }]}
+          />
 
           {/* 3-in / 3-out Crate & Potty Cycle */}
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
-              <Text style={styles.rowTitle}>3-In / 3-Out Crate & Potty Cycle</Text>
-              <Text style={styles.switchSub}>
+              <Text style={[styles.rowTitle, { color: palette.inkPrimary }]}>
+                3-In / 3-Out Crate & Potty Cycle
+              </Text>
+              <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
                 Repeating reminder to alternate crate naps and potty breaks
               </Text>
             </View>
@@ -265,8 +454,11 @@ export default function SettingsScreen() {
               onValueChange={(val) =>
                 updateProfile({ enableCrateCycleReminders: val })
               }
-              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
-              thumbColor={Colors.white}
+              trackColor={{
+                false: palette.bgSubtleTrack,
+                true: palette.accentForest,
+              }}
+              thumbColor="#FFFDF9"
             />
           </View>
 
@@ -283,13 +475,23 @@ export default function SettingsScreen() {
                     }}
                     style={[
                       styles.intervalPill,
-                      active && styles.intervalPillActive,
+                      {
+                        backgroundColor: active
+                          ? palette.accentForestTint
+                          : palette.bgSoft,
+                      },
                     ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
                   >
                     <Text
                       style={[
                         styles.intervalPillText,
-                        active && styles.intervalPillTextActive,
+                        {
+                          color: active
+                            ? palette.accentForestInk
+                            : palette.inkMuted,
+                        },
                       ]}
                     >
                       {mins / 60}h
@@ -304,6 +506,7 @@ export default function SettingsScreen() {
             onPress={handleSyncReminders}
             style={({ pressed }) => [
               styles.secondaryBtn,
+              { backgroundColor: palette.accentForestTint },
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
@@ -312,24 +515,52 @@ export default function SettingsScreen() {
             <Ionicons
               name="notifications-outline"
               size={18}
-              color={Colors.primaryDark}
+              color={palette.accentForestInk}
             />
-            <Text style={styles.secondaryBtnText}>Apply Reminder Schedule</Text>
+            <Text
+              style={[
+                styles.secondaryBtnText,
+                { color: palette.accentForestInk },
+              ]}
+            >
+              Apply Reminder Schedule
+            </Text>
           </Pressable>
 
           {notificationStatus && (
-            <Text style={styles.statusNotice}>{notificationStatus.message}</Text>
+            <View
+              style={[
+                styles.statusNoticeBox,
+                { backgroundColor: palette.accentSlateTint },
+              ]}
+            >
+              <Text
+                style={[styles.statusNotice, { color: palette.accentSlate }]}
+              >
+                {notificationStatus.message}
+              </Text>
+            </View>
           )}
         </View>
 
         {/* Audio, Haptics & Screen */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Audio, Haptics & Display</Text>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+            Audio, Haptics & Screen
+          </Text>
 
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
-              <Text style={styles.rowTitle}>Interval & 5-Min Cap Chimes</Text>
-              <Text style={styles.switchSub}>
+              <Text style={[styles.rowTitle, { color: palette.inkPrimary }]}>
+                Interval & 5-Min Cap Chimes
+              </Text>
+              <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
                 Soft transition chime + distinct alert for Boring Hands cap
               </Text>
             </View>
@@ -338,15 +569,20 @@ export default function SettingsScreen() {
               onValueChange={(val) =>
                 updatePreferences({ audioChimesEnabled: val })
               }
-              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
-              thumbColor={Colors.white}
+              trackColor={{
+                false: palette.bgSubtleTrack,
+                true: palette.accentForest,
+              }}
+              thumbColor="#FFFDF9"
             />
           </View>
 
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
-              <Text style={styles.rowTitle}>Voice-Free Haptic Taps</Text>
-              <Text style={styles.switchSub}>
+              <Text style={[styles.rowTitle, { color: palette.inkPrimary }]}>
+                Voice-Free Haptic Taps
+              </Text>
+              <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
                 Tactile vibration cues so you don’t need to look down
               </Text>
             </View>
@@ -355,15 +591,20 @@ export default function SettingsScreen() {
               onValueChange={(val) =>
                 updatePreferences({ hapticsEnabled: val })
               }
-              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
-              thumbColor={Colors.white}
+              trackColor={{
+                false: palette.bgSubtleTrack,
+                true: palette.accentForest,
+              }}
+              thumbColor="#FFFDF9"
             />
           </View>
 
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
-              <Text style={styles.rowTitle}>Keep Screen Awake in Drills</Text>
-              <Text style={styles.switchSub}>
+              <Text style={[styles.rowTitle, { color: palette.inkPrimary }]}>
+                Keep Screen Awake in Drills
+              </Text>
+              <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
                 Prevents auto-lock during active 15-minute training blocks
               </Text>
             </View>
@@ -372,70 +613,121 @@ export default function SettingsScreen() {
               onValueChange={(val) =>
                 updatePreferences({ keepAwakeEnabled: val })
               }
-              trackColor={{ false: Colors.borderStrong, true: Colors.primary }}
-              thumbColor={Colors.white}
+              trackColor={{
+                false: palette.bgSubtleTrack,
+                true: palette.accentForest,
+              }}
+              thumbColor="#FFFDF9"
             />
           </View>
 
           <View style={styles.testRow}>
             <Pressable
               onPress={() => playTrainingChime('interval', preferences)}
-              style={styles.testBtn}
+              style={[styles.testBtn, { backgroundColor: palette.bgSoft }]}
               accessibilityRole="button"
               accessibilityLabel="Test interval chime"
             >
-              <Ionicons name="volume-medium-outline" size={16} color={Colors.ink} />
-              <Text style={styles.testBtnText}>Test Chime</Text>
+              <Ionicons
+                name="volume-medium-outline"
+                size={16}
+                color={palette.inkPrimary}
+              />
+              <Text style={[styles.testBtnText, { color: palette.inkPrimary }]}>
+                Test Chime
+              </Text>
             </Pressable>
             <Pressable
               onPress={() => playTrainingChime('hardCap', preferences)}
-              style={styles.testBtn}
+              style={[
+                styles.testBtn,
+                { backgroundColor: palette.accentTerracottaTint },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Test 5-minute cap alert"
             >
-              <Ionicons name="alert-circle-outline" size={16} color={Colors.dangerDark} />
-              <Text style={styles.testBtnText}>Test 5m Cap Alert</Text>
+              <Ionicons
+                name="alert-circle-outline"
+                size={16}
+                color={palette.accentTerracottaInk}
+              />
+              <Text
+                style={[
+                  styles.testBtnText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                Test 5m Cap
+              </Text>
             </Pressable>
           </View>
         </View>
 
         {/* Local Offline Data */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Offline Storage</Text>
-          <Text style={styles.switchSub}>
-            All training logs are stored locally on this device ({sessions.length}{' '}
-            {sessions.length === 1 ? 'session' : 'sessions'} recorded).
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: palette.inkPrimary }]}>
+            Offline Storage
+          </Text>
+          <Text style={[styles.switchSub, { color: palette.inkMuted }]}>
+            All training logs are stored locally on this device (
+            {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}{' '}
+            recorded).
           </Text>
 
           {!confirmClear ? (
             <Pressable
               onPress={() => setConfirmClear(true)}
-              style={styles.dangerOutlineBtn}
+              style={[
+                styles.dangerBtn,
+                { backgroundColor: palette.accentTerracottaTint },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Reset Training History"
             >
-              <Text style={styles.dangerOutlineText}>Reset Training History</Text>
+              <Text
+                style={[
+                  styles.dangerBtnText,
+                  { color: palette.accentTerracottaInk },
+                ]}
+              >
+                Reset Training History
+              </Text>
             </Pressable>
           ) : (
             <View style={styles.confirmRow}>
               <Pressable
                 onPress={() => setConfirmClear(false)}
-                style={[styles.confirmBtn, styles.confirmCancel]}
+                style={[styles.confirmBtn, { backgroundColor: palette.bgSoft }]}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel reset"
               >
-                <Text style={styles.confirmCancelText}>Cancel</Text>
+                <Text
+                  style={[styles.confirmText, { color: palette.inkPrimary }]}
+                >
+                  Cancel
+                </Text>
               </Pressable>
               <Pressable
                 onPress={async () => {
                   await resetAllLogs();
                   setConfirmClear(false);
                 }}
-                style={[styles.confirmBtn, styles.confirmDelete]}
+                style={[
+                  styles.confirmBtn,
+                  { backgroundColor: palette.accentTerracotta },
+                ]}
                 accessibilityRole="button"
                 accessibilityLabel="Confirm clear training history"
               >
-                <Text style={styles.confirmDeleteText}>Confirm Clear</Text>
+                <Text style={[styles.confirmText, { color: '#FFFDF9' }]}>
+                  Confirm Clear
+                </Text>
               </Pressable>
             </View>
           )}
@@ -448,7 +740,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.canvas,
   },
   scrollContent: {
     padding: Spacing.lg,
@@ -457,32 +748,53 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     gap: 4,
+    paddingHorizontal: 4,
   },
   pageTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifBold,
+    fontSize: 28,
+    letterSpacing: -0.4,
   },
   pageSub: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 14,
-    color: Colors.inkSecondary,
     lineHeight: 20,
   },
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
     gap: Spacing.md,
   },
+  cardHeader: {
+    gap: 2,
+  },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.serifSemi,
+    fontSize: 18,
+  },
+  themeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  themeOption: {
+    flex: 1,
+    minHeight: 82,
+    borderRadius: Radii.inner,
+    padding: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  themeOptionLabel: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13.5,
+  },
+  themeOptionSub: {
+    fontFamily: Fonts.sansRegular,
+    fontSize: 11.5,
   },
   fieldGroup: {
-    gap: 6,
+    gap: 7,
   },
   labelRow: {
     flexDirection: 'row',
@@ -490,34 +802,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   fieldLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: Colors.inkMuted,
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 0.9,
   },
   ageTag: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.primaryDark,
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: Radii.pill,
   },
+  ageTagText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 11.5,
+  },
   input: {
-    backgroundColor: Colors.canvas,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
+    borderRadius: Radii.inner,
+    paddingHorizontal: Spacing.md + 2,
     minHeight: TouchTarget.min,
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.ink,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 14.5,
   },
   multilineInput: {
-    paddingVertical: Spacing.sm,
-    minHeight: 72,
+    paddingVertical: Spacing.md,
+    minHeight: 74,
     textAlignVertical: 'top',
   },
   quickAgeRow: {
@@ -527,43 +834,35 @@ const styles = StyleSheet.create({
   smallStepBtn: {
     flex: 1,
     minHeight: 40,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.surfaceSoft,
+    borderRadius: Radii.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   smallStepText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.ink,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 12.5,
   },
   primaryBtn: {
     minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primary,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.white,
   },
   secondaryBtn: {
     minHeight: TouchTarget.comfortable,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.primarySoft,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   secondaryBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.primaryDark,
+    fontFamily: Fonts.sansBold,
+    fontSize: 14.5,
   },
   switchRow: {
     flexDirection: 'row',
@@ -576,14 +875,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.ink,
+    fontFamily: Fonts.sansSemi,
+    fontSize: 14.5,
   },
   switchSub: {
-    fontSize: 12,
-    color: Colors.inkMuted,
-    lineHeight: 17,
+    fontFamily: Fonts.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 17.5,
   },
   scheduleList: {
     gap: Spacing.sm,
@@ -592,23 +890,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.canvas,
-    borderRadius: Radii.md,
+    borderRadius: Radii.inner,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     gap: Spacing.sm,
   },
   timeInfo: {
     flex: 1,
   },
   timeTitle: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.ink,
   },
   timeSub: {
+    fontFamily: Fonts.sansRegular,
     fontSize: 12,
-    color: Colors.inkMuted,
   },
   timeStepper: {
     flexDirection: 'row',
@@ -616,26 +912,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stepIconBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: Radii.sm,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   timeValue: {
     width: 72,
     textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.ink,
+    fontFamily: Fonts.sansBold,
+    fontSize: 13.5,
     fontVariant: ['tabular-nums'],
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.border,
   },
   intervalRow: {
     flexDirection: 'row',
@@ -644,33 +935,21 @@ const styles = StyleSheet.create({
   intervalPill: {
     flex: 1,
     minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.canvas,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  intervalPillActive: {
-    backgroundColor: Colors.primarySoft,
-    borderColor: Colors.primary,
-  },
   intervalPillText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
-    fontWeight: '700',
-    color: Colors.inkSecondary,
   },
-  intervalPillTextActive: {
-    color: Colors.primaryDark,
-    fontWeight: '800',
+  statusNoticeBox: {
+    padding: Spacing.md,
+    borderRadius: Radii.inner - 2,
   },
   statusNotice: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.slate,
-    backgroundColor: Colors.slateSoft,
-    padding: Spacing.sm,
-    borderRadius: Radii.sm,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.5,
   },
   testRow: {
     flexDirection: 'row',
@@ -679,33 +958,25 @@ const styles = StyleSheet.create({
   testBtn: {
     flex: 1,
     minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.canvas,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radii.inner,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   testBtnText: {
+    fontFamily: Fonts.sansSemi,
     fontSize: 13,
-    fontWeight: '700',
-    color: Colors.ink,
   },
-  dangerOutlineBtn: {
+  dangerBtn: {
     minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: Colors.dangerBorder,
-    backgroundColor: Colors.dangerSoft,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dangerOutlineText: {
+  dangerBtnText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.dangerDark,
   },
   confirmRow: {
     flexDirection: 'row',
@@ -714,25 +985,13 @@ const styles = StyleSheet.create({
   confirmBtn: {
     flex: 1,
     minHeight: TouchTarget.min,
-    borderRadius: Radii.md,
+    borderRadius: Radii.inner,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  confirmCancel: {
-    backgroundColor: Colors.surfaceSoft,
-  },
-  confirmCancelText: {
+  confirmText: {
+    fontFamily: Fonts.sansBold,
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.ink,
-  },
-  confirmDelete: {
-    backgroundColor: Colors.danger,
-  },
-  confirmDeleteText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.white,
   },
   pressed: {
     opacity: 0.85,
