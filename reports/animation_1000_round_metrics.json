@@ -1,0 +1,520 @@
+{
+  "totalRounds": 1000,
+  "samplesPerCycle": 120,
+  "totalFramesEvaluated": 1200000,
+  "elapsedSeconds": 8.23,
+  "totalAcceptedUpgrades": 74,
+  "initialMeanPixarScore": 21.45,
+  "finalMeanPixarScore": 90.32,
+  "roundHistory": [
+    {
+      "round": 1,
+      "phase": "Phase 1: Ground Contact, Gait & IK Comfort",
+      "meanLoss": 2.8999,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 0
+    },
+    {
+      "round": 50,
+      "phase": "Phase 1: Ground Contact, Gait & IK Comfort",
+      "meanLoss": 2.8999,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 1
+    },
+    {
+      "round": 100,
+      "phase": "Phase 1: Ground Contact, Gait & IK Comfort",
+      "meanLoss": 2.8999,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 1
+    },
+    {
+      "round": 150,
+      "phase": "Phase 1: Ground Contact, Gait & IK Comfort",
+      "meanLoss": 2.8999,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 1
+    },
+    {
+      "round": 200,
+      "phase": "Phase 1: Ground Contact, Gait & IK Comfort",
+      "meanLoss": 2.8999,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 1
+    },
+    {
+      "round": 250,
+      "phase": "Phase 2: Minimum-Jerk & Secondary Spring Harmonics",
+      "meanLoss": 2.8998,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 4
+    },
+    {
+      "round": 300,
+      "phase": "Phase 2: Minimum-Jerk & Secondary Spring Harmonics",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 7
+    },
+    {
+      "round": 350,
+      "phase": "Phase 2: Minimum-Jerk & Secondary Spring Harmonics",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 8
+    },
+    {
+      "round": 400,
+      "phase": "Phase 2: Minimum-Jerk & Secondary Spring Harmonics",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 8
+    },
+    {
+      "round": 450,
+      "phase": "Phase 3: Pixar Squash-Stretch & Anticipation",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 9
+    },
+    {
+      "round": 500,
+      "phase": "Phase 3: Pixar Squash-Stretch & Anticipation",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 9
+    },
+    {
+      "round": 550,
+      "phase": "Phase 3: Pixar Squash-Stretch & Anticipation",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 9
+    },
+    {
+      "round": 600,
+      "phase": "Phase 3: Pixar Squash-Stretch & Anticipation",
+      "meanLoss": 2.8994,
+      "meanPixarScore": 90.2,
+      "totalAcceptedUpgrades": 10
+    },
+    {
+      "round": 650,
+      "phase": "Phase 4: Lure Gaze & Zero-Overlap Staging",
+      "meanLoss": 2.8694,
+      "meanPixarScore": 90.29,
+      "totalAcceptedUpgrades": 16
+    },
+    {
+      "round": 700,
+      "phase": "Phase 4: Lure Gaze & Zero-Overlap Staging",
+      "meanLoss": 2.8677,
+      "meanPixarScore": 90.3,
+      "totalAcceptedUpgrades": 19
+    },
+    {
+      "round": 750,
+      "phase": "Phase 4: Lure Gaze & Zero-Overlap Staging",
+      "meanLoss": 2.8673,
+      "meanPixarScore": 90.3,
+      "totalAcceptedUpgrades": 22
+    },
+    {
+      "round": 800,
+      "phase": "Phase 4: Lure Gaze & Zero-Overlap Staging",
+      "meanLoss": 2.8672,
+      "meanPixarScore": 90.3,
+      "totalAcceptedUpgrades": 24
+    },
+    {
+      "round": 850,
+      "phase": "Phase 5: Fine Coordinate Pareto Polish",
+      "meanLoss": 2.8635,
+      "meanPixarScore": 90.31,
+      "totalAcceptedUpgrades": 32
+    },
+    {
+      "round": 900,
+      "phase": "Phase 5: Fine Coordinate Pareto Polish",
+      "meanLoss": 2.862,
+      "meanPixarScore": 90.32,
+      "totalAcceptedUpgrades": 49
+    },
+    {
+      "round": 950,
+      "phase": "Phase 5: Fine Coordinate Pareto Polish",
+      "meanLoss": 2.8618,
+      "meanPixarScore": 90.32,
+      "totalAcceptedUpgrades": 62
+    },
+    {
+      "round": 1000,
+      "phase": "Phase 5: Fine Coordinate Pareto Polish",
+      "meanLoss": 2.8618,
+      "meanPixarScore": 90.32,
+      "totalAcceptedUpgrades": 74
+    }
+  ],
+  "perLesson": {
+    "sit": {
+      "acceptedUpgrades": 14,
+      "initialScore": 0,
+      "finalScore": 89.54,
+      "initialLoss": 400.9467,
+      "finalLoss": 3.092,
+      "finalBreakdown": {
+        "totalLoss": 3.092025757108371,
+        "pixarScore": 89.544946491872,
+        "groundPenLoss": 1.8503717077085944e-15,
+        "ikComfortLoss": 0,
+        "jerkLoss": 0.009784749481390138,
+        "seamLoss": 0.1293530857118554,
+        "squashLoss": 0.00004140999999999627,
+        "secondaryLagLoss": 0.00001433094184309291,
+        "lureGazeLoss": 0.3954344028932806,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1553,
+        "squashAmp": 0.0681,
+        "earOmega": 42,
+        "earZeta": 0.4752,
+        "tailOmega": 23.2031,
+        "tailZeta": 0.472,
+        "tagOmega": 31.2024,
+        "tagZeta": 0.4548,
+        "speechOffsetX": 0.0206,
+        "speechOffsetY": -1.8544,
+        "handOffsetX": 14.2896,
+        "handOffsetY": -2.7888,
+        "strideHalfLen": 9.9795,
+        "stepLiftHeight": 11.761
+      }
+    },
+    "down": {
+      "acceptedUpgrades": 6,
+      "initialScore": 49.49,
+      "finalScore": 94.27,
+      "initialLoss": 19.6945,
+      "finalLoss": 1.6515,
+      "finalBreakdown": {
+        "totalLoss": 1.6514525133882694,
+        "pixarScore": 94.27252021706998,
+        "groundPenLoss": 9.251858538542972e-16,
+        "ikComfortLoss": 0,
+        "jerkLoss": 0.023278064674350653,
+        "seamLoss": 0.13642305078101533,
+        "squashLoss": 0.0000032399999999992863,
+        "secondaryLagLoss": 0.2674032609091228,
+        "lureGazeLoss": 0.17385381330377975,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1551,
+        "squashAmp": 0.068,
+        "earOmega": 27.3164,
+        "earZeta": 0.3,
+        "tailOmega": 24.4106,
+        "tailZeta": 0.4853,
+        "tagOmega": 35.2199,
+        "tagZeta": 0.3504,
+        "speechOffsetX": 0.0003,
+        "speechOffsetY": 0.0256,
+        "handOffsetX": 8.2454,
+        "handOffsetY": -4.422,
+        "strideHalfLen": 11.827,
+        "stepLiftHeight": 5.5
+      }
+    },
+    "bite-protocol": {
+      "acceptedUpgrades": 0,
+      "initialScore": 20.61,
+      "finalScore": 86.99,
+      "initialLoss": 44.2237,
+      "finalLoss": 3.9016,
+      "finalBreakdown": {
+        "totalLoss": 3.9015958271986984,
+        "pixarScore": 86.99298453494644,
+        "groundPenLoss": 5.551115123125783e-15,
+        "ikComfortLoss": 0,
+        "jerkLoss": 0.46710191630267806,
+        "seamLoss": 0.32419838673585094,
+        "squashLoss": 0.000049000000000002804,
+        "secondaryLagLoss": 3.0102302707201636,
+        "lureGazeLoss": 0,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.155,
+        "squashAmp": 0.0678,
+        "earOmega": 16,
+        "earZeta": 0.66,
+        "tailOmega": 21.2969,
+        "tailZeta": 0.28,
+        "tagOmega": 48,
+        "tagZeta": 0.6,
+        "speechOffsetX": 0.0167,
+        "speechOffsetY": 5.0003,
+        "handOffsetX": 0.0015,
+        "handOffsetY": -0.0161,
+        "strideHalfLen": 11.5134,
+        "stepLiftHeight": 8.9402
+      }
+    },
+    "boring-hands": {
+      "acceptedUpgrades": 4,
+      "initialScore": 14.58,
+      "finalScore": 94.43,
+      "initialLoss": 53.9087,
+      "finalLoss": 1.6053,
+      "finalBreakdown": {
+        "totalLoss": 1.6052973194774218,
+        "pixarScore": 94.42804716897444,
+        "groundPenLoss": 2.7755575615628914e-15,
+        "ikComfortLoss": 0,
+        "jerkLoss": 0.0012771514095067083,
+        "seamLoss": 0.0681120529105337,
+        "squashLoss": 0.0005965599999999991,
+        "secondaryLagLoss": 0.6232012223433342,
+        "lureGazeLoss": 0.5126744220940442,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.0887,
+        "squashAmp": 0.0418,
+        "earOmega": 16,
+        "earZeta": 0.3,
+        "tailOmega": 18,
+        "tailZeta": 0.3257,
+        "tagOmega": 20,
+        "tagZeta": 0.25,
+        "speechOffsetX": 0.2349,
+        "speechOffsetY": 3.0064,
+        "handOffsetX": 2.0569,
+        "handOffsetY": 5.1014,
+        "strideHalfLen": 13.7116,
+        "stepLiftHeight": 5.6097
+      }
+    },
+    "place": {
+      "acceptedUpgrades": 5,
+      "initialScore": 3.03,
+      "finalScore": 87.94,
+      "initialLoss": 97.8946,
+      "finalLoss": 3.5982,
+      "finalBreakdown": {
+        "totalLoss": 3.59821061196957,
+        "pixarScore": 87.94069476210635,
+        "groundPenLoss": 3.700743415417189e-15,
+        "ikComfortLoss": 0.0205964002864191,
+        "jerkLoss": 1.436193344611776,
+        "seamLoss": 0.11776394962223513,
+        "squashLoss": 0.00005184000000000297,
+        "secondaryLagLoss": 0.0000661985467764081,
+        "lureGazeLoss": 0.18838499571903064,
+        "overlapLoss": 0.0014872051686962882,
+        "gaitSkateLoss": 0.41180523829463295
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1546,
+        "squashAmp": 0.068,
+        "earOmega": 40.8392,
+        "earZeta": 0.3765,
+        "tailOmega": 28.781,
+        "tailZeta": 0.28,
+        "tagOmega": 35.1258,
+        "tagZeta": 0.2945,
+        "speechOffsetX": -2.9973,
+        "speechOffsetY": -4.4043,
+        "handOffsetX": 7.0162,
+        "handOffsetY": -7.7331,
+        "strideHalfLen": 12.1986,
+        "stepLiftHeight": 9.5139
+      }
+    },
+    "come": {
+      "acceptedUpgrades": 2,
+      "initialScore": 42.65,
+      "finalScore": 91.95,
+      "initialLoss": 23.8613,
+      "finalLoss": 2.3502,
+      "finalBreakdown": {
+        "totalLoss": 2.3502135568028093,
+        "pixarScore": 91.94899190990975,
+        "groundPenLoss": 3.700743415417189e-15,
+        "ikComfortLoss": 0.005101345020761756,
+        "jerkLoss": 1.4995536860892715,
+        "seamLoss": 0.22107463514178427,
+        "squashLoss": 0.002837250000000005,
+        "secondaryLagLoss": 0.1615614739968158,
+        "lureGazeLoss": 0,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0.4599804709541717
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1555,
+        "squashAmp": 0.0695,
+        "earOmega": 30.0985,
+        "earZeta": 0.3,
+        "tailOmega": 33.2531,
+        "tailZeta": 0.3713,
+        "tagOmega": 48,
+        "tagZeta": 0.6,
+        "speechOffsetX": -0.0755,
+        "speechOffsetY": 0.0501,
+        "handOffsetX": 0.0432,
+        "handOffsetY": -0.0642,
+        "strideHalfLen": 11.8686,
+        "stepLiftHeight": 9.0688
+      }
+    },
+    "crate": {
+      "acceptedUpgrades": 9,
+      "initialScore": 0.96,
+      "finalScore": 87.11,
+      "initialLoss": 130.1572,
+      "finalLoss": 3.8649,
+      "finalBreakdown": {
+        "totalLoss": 3.864934352459044,
+        "pixarScore": 87.10696239020548,
+        "groundPenLoss": 2.7755575615628914e-15,
+        "ikComfortLoss": 0.01876153373155016,
+        "jerkLoss": 0.5489240744182963,
+        "seamLoss": 0.1396182167978164,
+        "squashLoss": 0.000025210000000001444,
+        "secondaryLagLoss": 2.1833202018481646,
+        "lureGazeLoss": 0.11231247040110004,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0.3566222188221134
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1552,
+        "squashAmp": 0.0679,
+        "earOmega": 18.9841,
+        "earZeta": 0.3,
+        "tailOmega": 32.2698,
+        "tailZeta": 0.4685,
+        "tagOmega": 30.0877,
+        "tagZeta": 0.252,
+        "speechOffsetX": 0.0253,
+        "speechOffsetY": 0.0476,
+        "handOffsetX": 0.1106,
+        "handOffsetY": 6.4884,
+        "strideHalfLen": 12.182,
+        "stepLiftHeight": 9.7716
+      }
+    },
+    "yes": {
+      "acceptedUpgrades": 1,
+      "initialScore": 48.75,
+      "finalScore": 90.82,
+      "initialLoss": 20.1197,
+      "finalLoss": 2.6949,
+      "finalBreakdown": {
+        "totalLoss": 2.6949003741751953,
+        "pixarScore": 90.82401600237556,
+        "groundPenLoss": 6.47630097698008e-15,
+        "ikComfortLoss": 0,
+        "jerkLoss": 0.00830727360416104,
+        "seamLoss": 0.1903717466797218,
+        "squashLoss": 0.00004140999999999967,
+        "secondaryLagLoss": 0.006452797437419765,
+        "lureGazeLoss": 0.08611259737388667,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1553,
+        "squashAmp": 0.0679,
+        "earOmega": 25.2361,
+        "earZeta": 0.3,
+        "tailOmega": 30.2183,
+        "tailZeta": 0.4797,
+        "tagOmega": 22.0944,
+        "tagZeta": 0.3219,
+        "speechOffsetX": -0.0168,
+        "speechOffsetY": 5.1758,
+        "handOffsetX": 12.7492,
+        "handOffsetY": 5.3693,
+        "strideHalfLen": 9.1087,
+        "stepLiftHeight": 13
+      }
+    },
+    "no": {
+      "acceptedUpgrades": 2,
+      "initialScore": 16.83,
+      "finalScore": 89.98,
+      "initialLoss": 49.8883,
+      "finalLoss": 2.9566,
+      "finalBreakdown": {
+        "totalLoss": 2.956608017915803,
+        "pixarScore": 89.9790659294932,
+        "groundPenLoss": 4.625929269271485e-15,
+        "ikComfortLoss": 0.09289228596097655,
+        "jerkLoss": 0.5910023480861475,
+        "seamLoss": 0.10614491102394855,
+        "squashLoss": 0.000012250000000000701,
+        "secondaryLagLoss": 2.1665513252447255,
+        "lureGazeLoss": 0,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.155,
+        "squashAmp": 0.0679,
+        "earOmega": 42,
+        "earZeta": 0.66,
+        "tailOmega": 25.8145,
+        "tailZeta": 0.28,
+        "tagOmega": 48,
+        "tagZeta": 0.6,
+        "speechOffsetX": 0.0185,
+        "speechOffsetY": 0.0117,
+        "handOffsetX": 0.0101,
+        "handOffsetY": 0.0121,
+        "strideHalfLen": 12.8154,
+        "stepLiftHeight": 8.0505
+      }
+    },
+    "break": {
+      "acceptedUpgrades": 31,
+      "initialScore": 17.57,
+      "finalScore": 90.15,
+      "initialLoss": 48.6869,
+      "finalLoss": 2.9025,
+      "finalBreakdown": {
+        "totalLoss": 2.9024858989801428,
+        "pixarScore": 90.15315761862891,
+        "groundPenLoss": 4.625929269271485e-15,
+        "ikComfortLoss": 0.004096729581879777,
+        "jerkLoss": 1.4318200597140682,
+        "seamLoss": 0.4400251891013314,
+        "squashLoss": 0.002099409999999985,
+        "secondaryLagLoss": 0.0001714089663875779,
+        "lureGazeLoss": 0.05883745885408067,
+        "overlapLoss": 0,
+        "gaitSkateLoss": 0.32214137068239074
+      },
+      "optimalParams": {
+        "anticipationAmp": 0.1547,
+        "squashAmp": 0.0693,
+        "earOmega": 33.0251,
+        "earZeta": 0.4441,
+        "tailOmega": 29.3689,
+        "tailZeta": 0.4222,
+        "tagOmega": 42.2085,
+        "tagZeta": 0.5558,
+        "speechOffsetX": 0.0571,
+        "speechOffsetY": 0.0457,
+        "handOffsetX": 2.1298,
+        "handOffsetY": -7.005,
+        "strideHalfLen": 12.3453,
+        "stepLiftHeight": 9.5529
+      }
+    }
+  }
+}

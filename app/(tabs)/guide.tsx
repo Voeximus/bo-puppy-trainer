@@ -58,20 +58,57 @@ export default function GuideScreen() {
       style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
       edges={['top']}
     >
+      {/* Persistent Pinned Top Bar: keeps 1-tap Bite Help always reachable with zero overlap on Studio captions */}
+      <View
+        style={[
+          styles.pinnedTopBar,
+          { backgroundColor: palette.bgCanvas },
+        ]}
+      >
+        <View style={styles.headerTitleCol}>
+          <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
+            Visual Guide
+          </Text>
+          <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
+            {profile.name}’s live hand, leash & marker coach
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={() => {
+            triggerLightHaptic(preferences);
+            openBiteProtocol(null);
+          }}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.topBitePill,
+            { backgroundColor: palette.accentTerracottaTint },
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open 6-Step Bite Protocol"
+        >
+          <View
+            style={[
+              styles.topBiteDot,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          />
+          <Text
+            style={[
+              styles.topBiteText,
+              { color: palette.accentTerracottaInk },
+            ]}
+          >
+            Bite Help
+          </Text>
+        </Pressable>
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerBlock}>
-          <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
-            Visual Training Guide
-          </Text>
-          <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
-            Watch exact hand motions, leash timing, and marker beats for{' '}
-            {profile.name} — tap 0.5× to slow down any step.
-          </Text>
-        </View>
-
         {/* === VISUAL TRAINING STUDIO (10 Animated Demos) === */}
         <View
           style={[
@@ -451,31 +488,60 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: Spacing.lg,
-    paddingBottom: 112,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
+    paddingBottom: 96,
     gap: Spacing.lg,
   },
-  headerBlock: {
-    gap: 4,
-    paddingHorizontal: 4,
+  pinnedTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg + 2,
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
+  headerTitleCol: {
+    flex: 1,
+    gap: 0,
   },
   pageTitle: {
     fontFamily: Fonts.serifBold,
-    fontSize: 28,
-    letterSpacing: -0.4,
+    fontSize: 23,
+    letterSpacing: -0.35,
   },
   pageSub: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.2,
+    lineHeight: 16,
+  },
+  topBitePill: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    borderRadius: Radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  topBiteDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  topBiteText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13,
+    letterSpacing: 0.1,
   },
   studioCard: {
     borderRadius: Radii.card,
-    padding: Spacing.xl,
-    gap: Spacing.md,
+    padding: Spacing.lg,
+    gap: 9,
   },
   studioHeader: {
-    gap: 4,
+    gap: 2,
   },
   studioEyebrowRow: {
     flexDirection: 'row',
@@ -494,17 +560,17 @@ const styles = StyleSheet.create({
   },
   studioTitle: {
     fontFamily: Fonts.serifBold,
-    fontSize: 20,
-    lineHeight: 25,
+    fontSize: 19,
+    lineHeight: 23,
     letterSpacing: -0.25,
   },
   lessonChipsRow: {
-    gap: 7,
-    paddingVertical: 2,
+    gap: 6,
+    paddingVertical: 1,
   },
   lessonChip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
+    minHeight: 35,
+    paddingHorizontal: 13,
     borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',

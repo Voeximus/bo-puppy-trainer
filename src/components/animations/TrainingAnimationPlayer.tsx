@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,18 +38,18 @@ export function TrainingAnimationPlayer({
   const [progress, setProgress] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [slowMo, setSlowMo] = useState(false);
+  const [scrubberWidth, setScrubberWidth] = useState(280);
 
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
 
-  // Reset timeline cleanly whenever user switches lesson
   useEffect(() => {
     setProgress(0);
     setPlaying(true);
     lastTsRef.current = null;
   }, [lessonId]);
 
-  // Smooth 60 FPS requestAnimationFrame loop (respects Play/Pause & 0.5x Slow-Mo)
+  // Smooth 60 FPS requestAnimationFrame loop
   useEffect(() => {
     if (!playing) {
       lastTsRef.current = null;
@@ -58,7 +60,10 @@ export function TrainingAnimationPlayer({
     const step = (ts: number) => {
       if (cancelled) return;
       if (lastTsRef.current !== null) {
-        const dtSec = Math.min(0.08, Math.max(0, (ts - lastTsRef.current) / 1000));
+        const dtSec = Math.min(
+          0.08,
+          Math.max(0, (ts - lastTsRef.current) / 1000)
+        );
         const speed = slowMo ? 0.5 : 1.0;
         const delta = (dtSec * speed) / lesson.cycleSeconds;
         setProgress((prev) => (prev + delta) % 1);
@@ -86,9 +91,8 @@ export function TrainingAnimationPlayer({
 
   const handleJumpBeat = (beatStart: number, beatEnd: number) => {
     triggerLightHaptic(preferences);
-    // Land cleanly ~30% into the beat so speech bursts & leash transitions are immediately vivid
-    const target = beatStart + (beatEnd - beatStart) * 0.3;
-    setProgress(Math.min(0.99, target));
+    const target = beatStart + (beatEnd - beatStart) * 0.32;
+    setProgress(Math.min(0.995, target));
     lastTsRef.current = null;
   };
 
@@ -102,11 +106,34 @@ export function TrainingAnimationPlayer({
     setSlowMo((s) => !s);
   };
 
+  const handleStepFrame = (deltaFrames: number) => {
+    triggerLightHaptic(preferences);
+    setPlaying(false);
+    // 120 virtual frames per cycle for silky inspection of anticipation & follow-through
+    setProgress((prev) => (((prev + deltaFrames / 120) % 1) + 1) % 1);
+    lastTsRef.current = null;
+  };
+
   const handleRestart = () => {
     triggerLightHaptic(preferences);
     setProgress(0);
     setPlaying(true);
     lastTsRef.current = null;
+  };
+
+  const handleScrubberLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 20) setScrubberWidth(w);
+  };
+
+  const handleScrubPress = (e: GestureResponderEvent) => {
+    const locX = e.nativeEvent.locationX;
+    if (typeof locX === 'number' && scrubberWidth > 0) {
+      triggerLightHaptic(preferences);
+      const nextP = Math.max(0, Math.min(0.998, locX / scrubberWidth));
+      setProgress(nextP);
+      lastTsRef.current = null;
+    }
   };
 
   const badgeColors =
@@ -130,12 +157,12 @@ export function TrainingAnimationPlayer({
 
   return (
     <View style={styles.container}>
-      {/* Animated Stage */}
+      {/* Animated 2.5D Stage */}
       <View
         style={[
           styles.stageFrame,
           compact && styles.stageFrameCompact,
-          { backgroundColor: isDark ? '#181D1A' : '#F4EFE6' },
+          { backgroundColor: isDark ? '#151A17' : '#EFE9DC' },
         ]}
       >
         <PuppyRig frame={frame} palette={palette} isDark={isDark} />
@@ -143,10 +170,7 @@ export function TrainingAnimationPlayer({
         {/* Live Context Chip inside stage top-left */}
         {frame.badgeWarning && (
           <View
-            style={[
-              styles.stagePill,
-              { backgroundColor: badgeColors.bg },
-            ]}
+            style={[styles.stagePill, { backgroundColor: badgeColors.bg }]}
           >
             <View
               style={[styles.stageDot, { backgroundColor: badgeColors.dot }]}
@@ -156,17 +180,25 @@ export function TrainingAnimationPlayer({
             </Text>
           </View>
         )}
+      </View>
 
-        {/* Thin synced progress bar at bottom of stage */}
+      {/* Tap-to-Scrub Timeline Bar */}
+      <Pressable
+        onLayout={handleScrubberLayout}
+        onPress={handleScrubPress}
+        style={styles.scrubberHitBox}
+        accessibilityRole="adjustable"
+        accessibilityLabel="Tap timeline to scrub animation"
+      >
         <View
           style={[
-            styles.progressTrack,
+            styles.scrubberTrack,
             { backgroundColor: palette.bgSubtleTrack },
           ]}
         >
           <View
             style={[
-              styles.progressFill,
+              styles.scrubberFill,
               {
                 width: `${Math.round(progress * 100)}%` as const,
                 backgroundColor: palette.accentForest,
@@ -174,7 +206,7 @@ export function TrainingAnimationPlayer({
             ]}
           />
         </View>
-      </View>
+      </Pressable>
 
       {/* Interactive Beat Scrubber Pills */}
       <ScrollView
@@ -243,7 +275,7 @@ export function TrainingAnimationPlayer({
         </Text>
       </View>
 
-      {/* One-Handed Playback Controls */}
+      {/* One-Handed Playback + Frame-Step Controls */}
       <View style={styles.controlsRow}>
         <Pressable
           onPress={handleTogglePlay}
@@ -254,7 +286,9 @@ export function TrainingAnimationPlayer({
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={playing ? 'Pause demonstration' : 'Play demonstration'}
+          accessibilityLabel={
+            playing ? 'Pause demonstration' : 'Play demonstration'
+          }
         >
           <Ionicons
             name={playing ? 'pause' : 'play'}
@@ -265,6 +299,43 @@ export function TrainingAnimationPlayer({
             {playing ? 'Pause' : 'Play'}
           </Text>
         </Pressable>
+
+        {!playing && !compact && (
+          <>
+            <Pressable
+              onPress={() => handleStepFrame(-3)}
+              style={({ pressed }) => [
+                styles.iconOnlyBtn,
+                { backgroundColor: palette.bgSoft },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Step backward"
+            >
+              <Ionicons
+                name="play-back"
+                size={15}
+                color={palette.inkPrimary}
+              />
+            </Pressable>
+            <Pressable
+              onPress={() => handleStepFrame(3)}
+              style={({ pressed }) => [
+                styles.iconOnlyBtn,
+                { backgroundColor: palette.bgSoft },
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Step forward"
+            >
+              <Ionicons
+                name="play-forward"
+                size={15}
+                color={palette.inkPrimary}
+              />
+            </Pressable>
+          </>
+        )}
 
         <Pressable
           onPress={handleToggleSlowMo}
@@ -280,7 +351,9 @@ export function TrainingAnimationPlayer({
           accessibilityRole="button"
           accessibilityState={{ selected: slowMo }}
           accessibilityLabel={
-            slowMo ? 'Disable half speed slow motion' : 'Enable half speed slow motion'
+            slowMo
+              ? 'Disable half speed slow motion'
+              : 'Enable half speed slow motion'
           }
         >
           <Ionicons
@@ -319,11 +392,11 @@ export function TrainingAnimationPlayer({
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.md - 2,
+    gap: 8,
   },
   stageFrame: {
     width: '100%',
-    aspectRatio: 340 / 205,
+    aspectRatio: 340 / 200,
     borderRadius: Radii.inner,
     overflow: 'hidden',
     position: 'relative',
@@ -351,23 +424,27 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sansBold,
     fontSize: 11,
   },
-  progressTrack: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 3.5,
+  scrubberHitBox: {
+    paddingVertical: 5,
+    marginVertical: -3,
   },
-  progressFill: {
+  scrubberTrack: {
+    width: '100%',
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  scrubberFill: {
     height: '100%',
+    borderRadius: 3,
   },
   beatsRow: {
     gap: 7,
     paddingVertical: 2,
   },
   beatPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
   },
   beatPillText: {
@@ -376,9 +453,9 @@ const styles = StyleSheet.create({
   },
   captionBox: {
     borderRadius: Radii.inner,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    gap: 4,
+    paddingHorizontal: Spacing.md + 2,
+    paddingVertical: 9,
+    gap: 3,
   },
   captionHeaderRow: {
     flexDirection: 'row',
@@ -403,28 +480,28 @@ const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   controlBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: Radii.inner - 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
   playBtn: {
-    flex: 1.15,
+    flex: 1.05,
   },
   controlText: {
     fontFamily: Fonts.sansSemi,
     fontSize: 13,
   },
   iconOnlyBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: Radii.inner - 2,
     alignItems: 'center',
     justifyContent: 'center',

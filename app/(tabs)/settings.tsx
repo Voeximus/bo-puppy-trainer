@@ -45,6 +45,7 @@ export default function SettingsScreen() {
   const preferences = useAppStore((s) => s.preferences);
   const sessions = useAppStore((s) => s.sessions);
   const notificationStatus = useAppStore((s) => s.notificationStatus);
+  const openBiteProtocol = useAppStore((s) => s.openBiteProtocol);
   const updateProfile = useAppStore((s) => s.updateProfile);
   const updatePreferences = useAppStore((s) => s.updatePreferences);
   const resyncReminders = useAppStore((s) => s.resyncReminders);
@@ -112,20 +113,57 @@ export default function SettingsScreen() {
       style={[styles.safeArea, { backgroundColor: palette.bgCanvas }]}
       edges={['top']}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <View
+        style={[
+          styles.pinnedTopBar,
+          { backgroundColor: palette.bgCanvas },
+        ]}
       >
         <View style={styles.headerBlock}>
           <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
             Profile & Settings
           </Text>
           <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
-            Customize {profile.name}’s schedule, appearance, and hands-free cues.
+            {profile.name}’s schedule, appearance & cues
           </Text>
         </View>
 
+        <Pressable
+          onPress={() => {
+            triggerLightHaptic(preferences);
+            openBiteProtocol(null);
+          }}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.topBitePill,
+            { backgroundColor: palette.accentTerracottaTint },
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open 6-Step Bite Protocol"
+        >
+          <View
+            style={[
+              styles.topBiteDot,
+              { backgroundColor: palette.accentTerracotta },
+            ]}
+          />
+          <Text
+            style={[
+              styles.topBiteText,
+              { color: palette.accentTerracottaInk },
+            ]}
+          >
+            Bite Help
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <InstallAppCard />
 
         {/* Appearance Mode: Warm Botanical Light vs Evening Calm Dark */}
@@ -742,23 +780,52 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: Spacing.lg,
-    paddingBottom: 112,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
+    paddingBottom: 96,
     gap: Spacing.lg,
   },
+  pinnedTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg + 2,
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
   headerBlock: {
-    gap: 4,
-    paddingHorizontal: 4,
+    flex: 1,
+    gap: 1,
   },
   pageTitle: {
     fontFamily: Fonts.serifBold,
-    fontSize: 28,
-    letterSpacing: -0.4,
+    fontSize: 23,
+    letterSpacing: -0.35,
   },
   pageSub: {
-    fontFamily: Fonts.sansRegular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: Fonts.sansMedium,
+    fontSize: 12.2,
+    lineHeight: 16,
+  },
+  topBitePill: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    borderRadius: Radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  topBiteDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  topBiteText: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 13,
+    letterSpacing: 0.1,
   },
   card: {
     borderRadius: Radii.card,

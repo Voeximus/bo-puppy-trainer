@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,11 +11,18 @@ import { triggerLightHaptic } from '@/src/utils/feedback';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const { palette, dockShadow, fabShadow } = useTheme();
   const openBiteProtocol = useAppStore((s) => s.openBiteProtocol);
   const preferences = useAppStore((s) => s.preferences);
 
   const tabBarHeight = 64 + Math.max(insets.bottom, 6);
+  // Guide and Settings pin a dedicated 1-tap "Bite Help" pill in their sticky top bar so studio controls & inputs never overlap
+  const isGuideScreen =
+    pathname === '/guide' ||
+    pathname.endsWith('/guide') ||
+    pathname === '/settings' ||
+    pathname.endsWith('/settings');
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bgCanvas }]}>
@@ -94,26 +101,28 @@ export default function TabLayout() {
       </Tabs>
 
       {/* Calm Clay Terracotta Quick-Action FAB ("Bite Help") */}
-      <Pressable
-        onPress={() => {
-          triggerLightHaptic(preferences);
-          openBiteProtocol(null);
-        }}
-        style={({ pressed }) => [
-          styles.fab,
-          {
-            bottom: tabBarHeight + 14,
-            backgroundColor: palette.accentTerracotta,
-          },
-          fabShadow,
-          pressed && styles.fabPressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Open 6-Step Bite Protocol"
-      >
-        <Ionicons name="shield-checkmark" size={17} color="#FFFDF9" />
-        <Text style={styles.fabText}>Bite Help</Text>
-      </Pressable>
+      {!isGuideScreen && (
+        <Pressable
+          onPress={() => {
+            triggerLightHaptic(preferences);
+            openBiteProtocol(null);
+          }}
+          style={({ pressed }) => [
+            styles.fab,
+            {
+              bottom: tabBarHeight + 14,
+              backgroundColor: palette.accentTerracotta,
+            },
+            fabShadow,
+            pressed && styles.fabPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open 6-Step Bite Protocol"
+        >
+          <Ionicons name="shield-checkmark" size={17} color="#FFFDF9" />
+          <Text style={styles.fabText}>Bite Help</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

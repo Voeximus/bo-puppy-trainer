@@ -11,6 +11,10 @@ import {
   getLessonIdForVocabularyWord,
   TRAINING_LESSONS,
 } from '../components/animations/lessons.ts';
+import {
+  boxesOverlapArea,
+  computeRigGeometry,
+} from '../components/animations/rigGeometry.ts';
 import { BITE_PROTOCOL_STEPS } from '../data/biteProtocol.ts';
 import {
   BLOCK_TEMPLATES,
@@ -306,9 +310,13 @@ describe('Interactive Visual Training Animations (10 Lessons)', () => {
       assert.equal(lesson.beats[0].start, 0);
       assert.equal(lesson.beats[lesson.beats.length - 1].end, 1);
 
-      for (let step = 0; step <= 10; step++) {
-        const t = step / 10;
+      const total60FpsFrames = Math.round(lesson.cycleSeconds * 60);
+      let prevGeom = computeRigGeometry(computeSceneFrame(lesson.id, 0));
+      for (let step = 0; step <= total60FpsFrames; step++) {
+        const t = (step % total60FpsFrames) / total60FpsFrames;
         const frame = computeSceneFrame(lesson.id, t);
+        const geom = computeRigGeometry(frame);
+
         assert.ok(Number.isFinite(frame.bobo.x), `${lesson.id} bobo.x finite`);
         assert.ok(Number.isFinite(frame.bobo.y), `${lesson.id} bobo.y finite`);
         assert.ok(
@@ -319,9 +327,90 @@ describe('Interactive Visual Training Animations (10 Lessons)', () => {
           frame.bobo.chestDrop >= 0 && frame.bobo.chestDrop <= 1,
           `${lesson.id} chestDrop in [0..1]`
         );
+        // Verify exact volume-preserving squash & stretch
+        assert.ok(
+          Math.abs(geom.scaleX * geom.scaleY - 1) < 1e-6,
+          `${lesson.id} volume conservation`
+        );
+        // Verify 2-bone IK paws AND knee/elbow joints never penetrate below floor
+        for (const ik of [
+          geom.nearHindIK,
+          geom.farHindIK,
+          geom.nearFrontIK,
+          geom.farFrontIK,
+        ]) {
+          assert.ok(
+            ik.end.y + 3.2 <= geom.groundY + 0.35,
+            `${lesson.id} paw above ground`
+          );
+          assert.ok(
+            ik.joint.y + 4.5 <= geom.groundY + 0.1,
+            `${lesson.id} knee/elbow joint above floor (${ik.joint.y} vs ${geom.groundY})`
+          );
+          assert.ok(
+            ik.stretchRatio < 1.0,
+            `${lesson.id} limb comfortably inside 2-bone reach`
+          );
+        }
+
+        // Verify zero 1-frame knee/elbow snap across every real 60 FPS frame (Stand<->Sit & 2.5D yaw turns)
+        if (step > 0) {
+          const hindJump = Math.hypot(
+            geom.nearHindIK.joint.x - prevGeom.nearHindIK.joint.x,
+            geom.nearHindIK.joint.y - prevGeom.nearHindIK.joint.y
+          );
+          const frontJump = Math.hypot(
+            geom.nearFrontIK.joint.x - prevGeom.nearFrontIK.joint.x,
+            geom.nearFrontIK.joint.y - prevGeom.nearFrontIK.joint.y
+          );
+          assert.ok(
+            hindJump < 7.5,
+            `${lesson.id} 60fps frame ${step}/${total60FpsFrames} smooth hind knee motion (jump=${hindJump.toFixed(2)}px)`
+          );
+          assert.ok(
+            frontJump < 7.5,
+            `${lesson.id} 60fps frame ${step}/${total60FpsFrames} smooth front elbow motion (jump=${frontJump.toFixed(2)}px)`
+          );
+        }
+        prevGeom = geom;
+
+        // Verify zero speech bubble overlap with trainer sleeve, BoBo, or top badge
+        if (geom.speechBounds) {
+          assert.equal(
+            boxesOverlapArea(geom.speechBounds, geom.boboBounds),
+            0,
+            `${lesson.id} step ${step} zero speech-BoBo overlap`
+          );
+          if (geom.sleeveBounds) {
+            assert.equal(
+              boxesOverlapArea(geom.speechBounds, geom.sleeveBounds),
+              0,
+              `${lesson.id} step ${step} zero speech-sleeve overlap`
+            );
+          }
+          if (geom.badgeBounds) {
+            assert.equal(
+              boxesOverlapArea(geom.speechBounds, geom.badgeBounds),
+              0,
+              `${lesson.id} step ${step} zero speech-badge overlap`
+            );
+          }
+        }
+
         const beatIdx = getActiveBeatIndex(lesson, t);
         assert.ok(beatIdx >= 0 && beatIdx < lesson.beats.length);
       }
+
+      // Verify C0 loop closure between t=0 and t=0.9999
+      const gStart = computeRigGeometry(computeSceneFrame(lesson.id, 0));
+      const gEnd = computeRigGeometry(computeSceneFrame(lesson.id, 0.9995));
+      assert.ok(
+        Math.hypot(
+          gStart.headCenter.x - gEnd.headCenter.x,
+          gStart.headCenter.y - gEnd.headCenter.y
+        ) < 2.5,
+        `${lesson.id} seamless loop head continuity`
+      );
     }
 
     // Verify key physical choreography milestones:
