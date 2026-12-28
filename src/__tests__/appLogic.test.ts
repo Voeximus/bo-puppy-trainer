@@ -5,6 +5,12 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 
+import {
+  computeSceneFrame,
+  getActiveBeatIndex,
+  getLessonIdForVocabularyWord,
+  TRAINING_LESSONS,
+} from '../components/animations/lessons.ts';
 import { BITE_PROTOCOL_STEPS } from '../data/biteProtocol.ts';
 import {
   BLOCK_TEMPLATES,
@@ -287,6 +293,60 @@ describe('SQLite Persistence Across Restarts', () => {
       db2.close();
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Interactive Visual Training Animations (10 Lessons)', () => {
+  it('computes finite, valid poses and beat coverage across all 10 lessons', () => {
+    assert.equal(TRAINING_LESSONS.length, 10);
+
+    for (const lesson of TRAINING_LESSONS) {
+      assert.ok(lesson.beats.length >= 3, `${lesson.id} needs >= 3 beats`);
+      assert.equal(lesson.beats[0].start, 0);
+      assert.equal(lesson.beats[lesson.beats.length - 1].end, 1);
+
+      for (let step = 0; step <= 10; step++) {
+        const t = step / 10;
+        const frame = computeSceneFrame(lesson.id, t);
+        assert.ok(Number.isFinite(frame.bobo.x), `${lesson.id} bobo.x finite`);
+        assert.ok(Number.isFinite(frame.bobo.y), `${lesson.id} bobo.y finite`);
+        assert.ok(
+          frame.bobo.hipDrop >= 0 && frame.bobo.hipDrop <= 1,
+          `${lesson.id} hipDrop in [0..1]`
+        );
+        assert.ok(
+          frame.bobo.chestDrop >= 0 && frame.bobo.chestDrop <= 1,
+          `${lesson.id} chestDrop in [0..1]`
+        );
+        const beatIdx = getActiveBeatIndex(lesson, t);
+        assert.ok(beatIdx >= 0 && beatIdx < lesson.beats.length);
+      }
+    }
+
+    // Verify key physical choreography milestones:
+    // 1. Sit transitions BoBo from standing (hipDrop ~ 0) to seated (hipDrop = 1) + "Yes!" burst
+    const sitStart = computeSceneFrame('sit', 0.05);
+    const sitMark = computeSceneFrame('sit', 0.65);
+    assert.ok(sitStart.bobo.hipDrop < 0.1);
+    assert.equal(sitMark.bobo.hipDrop, 1);
+    assert.equal(sitMark.speech?.text, 'Yes!');
+
+    // 2. Bite Protocol shows taut leash -> instant slack -> 2s calm ring -> toy (not food)
+    const biteTension = computeSceneFrame('bite-protocol', 0.34);
+    const biteSlack = computeSceneFrame('bite-protocol', 0.65);
+    const biteToy = computeSceneFrame('bite-protocol', 0.86);
+    assert.equal(biteTension.leash.tensionAlert, true);
+    assert.equal(biteSlack.leash.tensionAlert, false);
+    assert.ok(biteSlack.calmRing !== undefined);
+    assert.equal(biteToy.hand.item, 'toy');
+
+    // 3. Every vocabulary word maps to a dedicated visual lesson
+    for (const entry of VOCABULARY_GUIDE) {
+      assert.ok(
+        getLessonIdForVocabularyWord(entry.word) !== null,
+        `Missing animation for ${entry.word}`
+      );
     }
   });
 });

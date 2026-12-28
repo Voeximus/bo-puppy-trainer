@@ -10,6 +10,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  getLessonById,
+  getLessonIdForVocabularyWord,
+  TRAINING_LESSONS,
+  type TrainingLessonId,
+} from '@/src/components/animations/lessons';
+import { TrainingAnimationPlayer } from '@/src/components/animations/TrainingAnimationPlayer';
+import {
   CHEW_ROTATION,
   CRATE_RULES,
   VOCABULARY_GUIDE,
@@ -25,10 +32,18 @@ export default function GuideScreen() {
   const preferences = useAppStore((s) => s.preferences);
   const profile = useAppStore((s) => s.profile);
 
+  const [selectedLessonId, setSelectedLessonId] =
+    useState<TrainingLessonId>('sit');
   const [expandedWords, setExpandedWords] = useState<Record<string, boolean>>({
     Yes: true,
-    No: true,
   });
+
+  const activeLesson = getLessonById(selectedLessonId);
+
+  const handleSelectLesson = (id: TrainingLessonId) => {
+    triggerLightHaptic(preferences);
+    setSelectedLessonId(id);
+  };
 
   const toggleWord = (word: string) => {
     triggerLightHaptic(preferences);
@@ -49,12 +64,84 @@ export default function GuideScreen() {
       >
         <View style={styles.headerBlock}>
           <Text style={[styles.pageTitle, { color: palette.inkPrimary }]}>
-            Protocols & Vocabulary
+            Visual Training Guide
           </Text>
           <Text style={[styles.pageSub, { color: palette.inkMuted }]}>
-            Exact marker timing, neutral leash rules, and crate habits for{' '}
-            {profile.name}.
+            Watch exact hand motions, leash timing, and marker beats for{' '}
+            {profile.name} — tap 0.5× to slow down any step.
           </Text>
+        </View>
+
+        {/* === VISUAL TRAINING STUDIO (10 Animated Demos) === */}
+        <View
+          style={[
+            styles.studioCard,
+            { backgroundColor: palette.bgCard },
+            cardShadow,
+          ]}
+        >
+          <View style={styles.studioHeader}>
+            <View style={styles.studioEyebrowRow}>
+              <View
+                style={[
+                  styles.studioDot,
+                  { backgroundColor: palette.accentForest },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.studioEyebrow,
+                  { color: palette.accentForestInk },
+                ]}
+              >
+                INTERACTIVE VISUAL COACH · 10 DEMOS
+              </Text>
+            </View>
+            <Text style={[styles.studioTitle, { color: palette.inkPrimary }]}>
+              {activeLesson.title}
+            </Text>
+          </View>
+
+          {/* Horizontal Lesson Switcher */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.lessonChipsRow}
+          >
+            {TRAINING_LESSONS.map((lesson) => {
+              const active = lesson.id === selectedLessonId;
+              return (
+                <Pressable
+                  key={lesson.id}
+                  onPress={() => handleSelectLesson(lesson.id)}
+                  style={[
+                    styles.lessonChip,
+                    {
+                      backgroundColor: active
+                        ? palette.accentForest
+                        : palette.bgSoft,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Watch ${lesson.shortLabel} animation`}
+                >
+                  <Text
+                    style={[
+                      styles.lessonChipText,
+                      {
+                        color: active ? palette.inkOnAccent : palette.inkPrimary,
+                      },
+                    ]}
+                  >
+                    {lesson.shortLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <TrainingAnimationPlayer lessonId={selectedLessonId} />
         </View>
 
         {/* Calm Clay Terracotta Hero Card for 6-Step Hand-Biting Leash Protocol */}
@@ -93,8 +180,7 @@ export default function GuideScreen() {
               6-Step Hand-Biting Protocol
             </Text>
             <Text style={[styles.biteDesc, { color: palette.inkBody }]}>
-              House leash on · calm “No” · 1 ft pressure away · release · 2s
-              wait · “Yes” + active toy.
+              Tap for interactive checklist + live leash demo.
             </Text>
           </View>
           <Ionicons
@@ -104,19 +190,20 @@ export default function GuideScreen() {
           />
         </Pressable>
 
-        {/* Marker & Cue Cheat Sheet */}
+        {/* Marker & Cue Cheat Sheet (with inline live visual demo inside every card!) */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: palette.inkPrimary }]}>
-            Marker & Cue Cheat Sheet
+            Marker & Cue Cards
           </Text>
           <Text style={[styles.sectionSub, { color: palette.inkMuted }]}>
-            Tap any cue to expand timing & next step
+            Tap any cue to watch its live animation & timing
           </Text>
         </View>
 
         <View style={styles.vocabList}>
           {VOCABULARY_GUIDE.map((entry) => {
             const expanded = Boolean(expandedWords[entry.word]);
+            const lessonId = getLessonIdForVocabularyWord(entry.word);
             const tagColor =
               entry.category === 'marker'
                 ? palette.accentForestInk
@@ -163,15 +250,28 @@ export default function GuideScreen() {
                     </View>
                   </View>
 
-                  <Ionicons
-                    name={expanded ? 'chevron-up' : 'chevron-down'}
-                    size={19}
-                    color={palette.inkMuted}
-                  />
+                  <View style={styles.vocabRightGroup}>
+                    {!expanded && (
+                      <Ionicons
+                        name="play-circle-outline"
+                        size={18}
+                        color={palette.accentForest}
+                      />
+                    )}
+                    <Ionicons
+                      name={expanded ? 'chevron-up' : 'chevron-down'}
+                      size={19}
+                      color={palette.inkMuted}
+                    />
+                  </View>
                 </Pressable>
 
                 {expanded && (
                   <View style={styles.vocabBody}>
+                    {lessonId && (
+                      <TrainingAnimationPlayer lessonId={lessonId} compact />
+                    )}
+
                     <View style={styles.vocabField}>
                       <Text
                         style={[styles.fieldLabel, { color: palette.inkMuted }]}
@@ -369,6 +469,50 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
+  studioCard: {
+    borderRadius: Radii.card,
+    padding: Spacing.xl,
+    gap: Spacing.md,
+  },
+  studioHeader: {
+    gap: 4,
+  },
+  studioEyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  studioDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  studioEyebrow: {
+    fontFamily: Fonts.sansBold,
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+  },
+  studioTitle: {
+    fontFamily: Fonts.serifBold,
+    fontSize: 20,
+    lineHeight: 25,
+    letterSpacing: -0.25,
+  },
+  lessonChipsRow: {
+    gap: 7,
+    paddingVertical: 2,
+  },
+  lessonChip: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lessonChipText: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 13,
+  },
   biteBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -438,6 +582,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm + 2,
+  },
+  vocabRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   vocabWord: {
     fontFamily: Fonts.serifBold,

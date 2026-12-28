@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TrainingAnimationPlayer } from '@/src/components/animations/TrainingAnimationPlayer';
 import { BITE_PROTOCOL_STEPS } from '@/src/data/biteProtocol';
 import { useAppStore } from '@/src/store/useAppStore';
 import { Fonts, Radii, Spacing, TouchTarget } from '@/src/theme/tokens';
@@ -27,10 +28,12 @@ export function BiteProtocolModal() {
   );
 
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
+  const [showVisualDemo, setShowVisualDemo] = useState(false);
 
   useEffect(() => {
     if (!visible) {
       setCheckedSteps({});
+      setShowVisualDemo(false);
     }
   }, [visible]);
 
@@ -127,6 +130,46 @@ export function BiteProtocolModal() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Toggleable Live 6-Step Leash Animation */}
+          <View
+            style={[
+              styles.demoCard,
+              { backgroundColor: palette.bgCard },
+              cardShadow,
+            ]}
+          >
+            <Pressable
+              onPress={() => {
+                triggerLightHaptic(preferences);
+                setShowVisualDemo((v) => !v);
+              }}
+              style={styles.demoToggleRow}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showVisualDemo }}
+              accessibilityLabel="Toggle animated leash demonstration"
+            >
+              <View style={styles.demoTitleGroup}>
+                <Ionicons
+                  name="play-circle"
+                  size={20}
+                  color={palette.accentForest}
+                />
+                <Text style={[styles.demoTitle, { color: palette.inkPrimary }]}>
+                  Watch Leash Pressure & Release Demo
+                </Text>
+              </View>
+              <Ionicons
+                name={showVisualDemo ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={palette.inkMuted}
+              />
+            </Pressable>
+
+            {showVisualDemo && (
+              <TrainingAnimationPlayer lessonId="bite-protocol" compact />
+            )}
+          </View>
+
           {BITE_PROTOCOL_STEPS.map((item) => {
             const checked = Boolean(checkedSteps[item.step]);
             return (
@@ -346,6 +389,27 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  demoCard: {
+    borderRadius: Radii.card,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  demoToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 36,
+  },
+  demoTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  demoTitle: {
+    fontFamily: Fonts.sansSemi,
+    fontSize: 14,
   },
   stepCard: {
     flexDirection: 'row',
