@@ -177,14 +177,20 @@ export default function SessionRunnerScreen() {
     return () => setActiveSessionBiteCallback(null);
   }, [incrementBiteRedirect, phase, setActiveSessionBiteCallback]);
 
-  // Timestamp-driven tick + AppState foreground sync
+  // Timestamp-driven tick + AppState foreground sync (only re-renders when displayed second or completion changes!)
+  const lastDisplayedSecRef = useRef<number>(-1);
   const handleTickSync = useCallback(() => {
     const currentNow = Date.now();
-    setNowMs(currentNow);
 
     setTimerState((prev) => {
+      const nextSec = getRemainingSeconds(prev, currentNow);
+      const done = isDrillFinished(prev, currentNow);
+      if (nextSec !== lastDisplayedSecRef.current || done) {
+        lastDisplayedSecRef.current = nextSec;
+        setNowMs(currentNow);
+      }
       if (prev.runningSinceMs === null) return prev;
-      if (isDrillFinished(prev, currentNow)) {
+      if (done) {
         return settleTimerAtNow(prev, currentNow);
       }
       return prev;

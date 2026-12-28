@@ -166,7 +166,11 @@ export function BiteProtocolModal() {
             </Pressable>
 
             {showVisualDemo && (
-              <TrainingAnimationPlayer lessonId="bite-protocol" compact />
+              <TrainingAnimationPlayer
+                lessonId="bite-protocol"
+                compact
+                inModal
+              />
             )}
           </View>
 

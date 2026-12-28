@@ -1,4 +1,11 @@
-import React, { useMemo } from 'react';
+import React, {
+  forwardRef,
+  memo,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -19,6 +26,10 @@ import type { TwoBoneIKSolution } from './ikAndPhysics';
 import type { SceneFrame } from './lessons';
 import { computeRigGeometry } from './rigGeometry';
 
+export interface NativePuppyStageHandle {
+  setFrame: (frame: SceneFrame) => void;
+}
+
 interface PuppyRigProps {
   frame: SceneFrame;
   palette: ThemePalette;
@@ -28,163 +39,29 @@ interface PuppyRigProps {
 const VIEW_W = 340;
 const VIEW_H = 205;
 
-function renderIKLimb(
-  key: string,
-  ik: TwoBoneIKSolution,
-  upperColor: string,
-  lowerColor: string,
-  pawColor: string,
-  toeLineColor: string,
-  facing: number,
-  groundY: number,
-  shadowColor: string,
-  isHind: boolean
-) {
-  const pawAirGap = Math.max(0, groundY - 3.2 - ik.end.y);
-  const aoOpacity = Math.max(0.05, 1 - pawAirGap / 14);
-  const aoRadiusX = Math.max(3, 6.8 - pawAirGap * 0.25);
-
-  return (
-    <G key={key}>
-      {/* Individual paw ambient-occlusion contact shadow */}
-      <Ellipse
-        cx={ik.end.x + 1.5 * facing}
-        cy={groundY + 0.5}
-        rx={aoRadiusX}
-        ry={1.9}
-        fill={shadowColor}
-        opacity={aoOpacity}
-      />
-
-      {/* Sculpted upper thigh / shoulder drumstick */}
-      {isHind && (
-        <G
-          transform={`rotate(${ik.upperAngleDeg} ${ik.root.x} ${ik.root.y})`}
-        >
-          <Ellipse
-            cx={ik.root.x + 8}
-            cy={ik.root.y}
-            rx={11.5}
-            ry={7.6}
-            fill={upperColor}
-          />
-        </G>
-      )}
-
-      {/* Upper bone (femur / humerus) */}
-      <Line
-        x1={ik.root.x}
-        y1={ik.root.y}
-        x2={ik.joint.x}
-        y2={ik.joint.y}
-        stroke={upperColor}
-        strokeWidth={isHind ? 9.8 : 8.8}
-        strokeLinecap="round"
-      />
-
-      {/* Lower bone (tibia-hock / forearm) */}
-      <Line
-        x1={ik.joint.x}
-        y1={ik.joint.y}
-        x2={ik.end.x}
-        y2={ik.end.y}
-        stroke={lowerColor}
-        strokeWidth={7.6}
-        strokeLinecap="round"
-      />
-
-      {/* Rounded puppy paw sock + subtle toe division */}
-      <Ellipse
-        cx={ik.end.x + 2.2 * facing}
-        cy={ik.end.y + 0.6}
-        rx={5.6}
-        ry={3.5}
-        fill={pawColor}
-      />
-      <Line
-        x1={ik.end.x + 4.4 * facing}
-        y1={ik.end.y + 0.2}
-        x2={ik.end.x + 4.4 * facing}
-        y2={ik.end.y + 3.1}
-        stroke={toeLineColor}
-        strokeWidth={0.9}
-        strokeLinecap="round"
-      />
-    </G>
-  );
+interface BackdropProps {
+  prop: SceneFrame['prop'];
+  trainerX?: number;
+  palette: ThemePalette;
+  isDark: boolean;
 }
 
-export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
-  const geom = useMemo(() => computeRigGeometry(frame), [frame]);
-  const {
-    bobo,
-    hand,
-    leash,
-    prop,
-    crateDoorOpen,
-    speech,
-    calmRing,
-    pawChecks,
-    noHandsIcon,
-  } = frame;
-  const f = geom.facing;
-  const fSign = geom.facingSign;
-
-  // Rich storybook Pixar-inspired golden-caramel palette for BoBo
-  const coatLight = '#E2A568';
-  const coatMain = '#D59252';
-  const coatFar = '#AA6B34';
-  const coatEarOuter = '#B57339';
-  const coatEarInner = '#8E5323';
-  const coatCream = '#F8EAD2';
-  const pawToeLine = 'rgba(138, 92, 48, 0.35)';
-  const noseInk = '#251D18';
-  const tonguePink = '#E57A77';
-  const blushPink = 'rgba(208, 94, 82, 0.20)';
-
+/**
+ * Memoized static 2.5D room, gradients, rug & static prop layer.
+ * Renders ONCE when lesson or theme changes — zero per-frame LinearGradient
+ * shader re-rasterization on Android/iOS!
+ */
+const PuppyBackdropSvg = memo(function PuppyBackdropSvg({
+  prop,
+  trainerX,
+  palette,
+  isDark,
+}: BackdropProps) {
   const wallTop = isDark ? '#1B211E' : '#F6F2E9';
   const wallBot = isDark ? '#151A17' : '#EFE9DC';
   const floorBg = isDark ? '#131715' : '#EAE2D2';
   const trimLine = isDark ? 'rgba(242,239,233,0.09)' : 'rgba(38,31,20,0.08)';
   const contactShadow = isDark ? 'rgba(0,0,0,0.52)' : 'rgba(38,31,20,0.16)';
-
-  const skinMain = isDark ? '#E4B896' : '#EEC6A8';
-  const skinShade = isDark ? '#CE9E7B' : '#DBA986';
-  const skinStroke = isDark ? '#AD7F5E' : '#C28F6D';
-
-  // Shaped organic torso silhouette path (rump -> dorsal withers -> chest -> brisket -> tummy tuck)
-  const torsoPath = `
-    M ${geom.hip.x} ${geom.hip.y - geom.hipRadius * 0.94}
-    C ${geom.torsoTopCtrl1.x} ${geom.torsoTopCtrl1.y},
-      ${geom.torsoTopCtrl2.x} ${geom.torsoTopCtrl2.y},
-      ${geom.chest.x} ${geom.chest.y - geom.chestRadius * 0.95}
-    A ${geom.chestRadius} ${geom.chestRadius} 0 0 ${fSign === 1 ? 1 : 0} ${geom.chest.x} ${geom.chest.y + geom.chestRadius * 0.96}
-    C ${geom.torsoBotCtrl1.x} ${geom.torsoBotCtrl1.y},
-      ${geom.torsoBotCtrl2.x} ${geom.torsoBotCtrl2.y},
-      ${geom.hip.x} ${geom.hip.y + geom.hipRadius * 0.85}
-    A ${geom.hipRadius} ${geom.hipRadius * 0.92} 0 0 ${fSign === 1 ? 1 : 0} ${geom.hip.x} ${geom.hip.y - geom.hipRadius * 0.94}
-    Z
-  `;
-
-  // House leash catenary curve (taut straight terracotta vs soft drooping green U-curve)
-  const leashStartX = geom.collar.x + 5 * f;
-  const leashStartY = geom.collar.y + 4;
-  const leashMidX = (leashStartX + leash.handX) / 2;
-  const leashMidY =
-    (leashStartY + leash.handY) / 2 +
-    leash.slack * 44 +
-    (1 - leash.slack) * 1.5;
-
-  const burstBg =
-    speech?.tone === 'forest'
-      ? palette.accentForest
-      : speech?.tone === 'terracotta'
-        ? palette.accentTerracotta
-        : palette.accentOchre;
-
-  // Natural trainer forearm angled gently from lower-right so upper stage stays open for marker bubbles
-  const armOriginX = VIEW_W + 14;
-  const armOriginY = Math.min(168, Math.max(82, hand.y + 20));
 
   return (
     <Svg
@@ -210,17 +87,11 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stopOpacity="0"
           />
         </LinearGradient>
-        <LinearGradient id="coatGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor={coatLight} />
-          <Stop offset="100%" stopColor={coatMain} />
-        </LinearGradient>
       </Defs>
 
-      {/* === 2.5D WARM LIVING-ROOM STAGE === */}
       <Rect x={0} y={0} width={VIEW_W} height={154} fill="url(#wallGrad)" />
       <Polygon points="35,0 165,0 245,164 95,164" fill="url(#sunBeam)" />
       <Rect x={0} y={154} width={VIEW_W} height={51} fill={floorBg} />
-      {/* Baseboard architectural molding */}
       <Line
         x1={0}
         y1={154}
@@ -229,7 +100,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         stroke={trimLine}
         strokeWidth={2}
       />
-      {/* Woven oval botanical training rug */}
       <Ellipse
         cx={170}
         cy={168}
@@ -240,10 +110,8 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         strokeWidth={1.2}
       />
 
-      {/* === PROP BACK LAYER: CRATE INTERIOR (Rendered BEHIND BoBo!) === */}
       {prop === 'crate' && (
         <G>
-          {/* Crate back housing */}
           <Rect
             x={54}
             y={64}
@@ -254,7 +122,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stroke={isDark ? '#46524B' : '#B7AC97'}
             strokeWidth={2}
           />
-          {/* Rear wire mesh */}
           {[78, 102, 126, 150].map((bx) => (
             <Line
               key={`rear-${bx}`}
@@ -276,7 +143,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stroke={isDark ? 'rgba(242,239,233,0.08)' : 'rgba(26,30,27,0.07)'}
             strokeWidth={1.3}
           />
-          {/* Plush sage crate bolster pad */}
           <Rect
             x={62}
             y={149}
@@ -287,21 +153,23 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stroke={palette.accentForest}
             strokeWidth={1}
           />
+          <SvgText
+            x={114}
+            y={180}
+            fontSize={9.5}
+            fontWeight="700"
+            letterSpacing={0.8}
+            fill={palette.inkMuted}
+            textAnchor="middle"
+          >
+            OPEN-DOOR THRESHOLD
+          </SvgText>
         </G>
       )}
 
-      {/* === PROP: SCULPTED 2.5D RAISED PLACE COT === */}
       {prop === 'cot' && (
         <G>
-          {/* Cot shadow */}
-          <Ellipse
-            cx={171}
-            cy={164}
-            rx={64}
-            ry={5}
-            fill={contactShadow}
-          />
-          {/* Timber legs */}
+          <Ellipse cx={171} cy={164} rx={64} ry={5} fill={contactShadow} />
           <Rect
             x={114}
             y={149}
@@ -318,7 +186,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             rx={3}
             fill={isDark ? '#5C5044' : '#8A7560'}
           />
-          {/* Perspective cot sleeping deck */}
           <Path
             d="M 114 140 L 228 140 L 235 149 L 107 149 Z"
             fill={isDark ? '#274236' : '#CDE3D7'}
@@ -334,29 +201,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             rx={2.5}
             fill={palette.accentForest}
           />
-          {/* 4 Illuminated Paw-Contact Indicators */}
-          {[0, 1, 2, 3].map((i) => {
-            const lit = (pawChecks ?? 0) > i;
-            return (
-              <G key={`cot-paw-${i}`}>
-                {lit && (
-                  <Circle
-                    cx={147 + i * 16}
-                    cy={144.5}
-                    r={5.2}
-                    fill={palette.accentForest}
-                    opacity={0.22}
-                  />
-                )}
-                <Circle
-                  cx={147 + i * 16}
-                  cy={144.5}
-                  r={2.6}
-                  fill={lit ? palette.accentForest : palette.bgSubtleTrack}
-                />
-              </G>
-            );
-          })}
           <SvgText
             x={171}
             y={180}
@@ -371,18 +215,17 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* Subtle Trainer Knee Silhouette Reference (Come Recall) */}
-      {typeof frame.trainerX === 'number' && (
+      {typeof trainerX === 'number' && (
         <G opacity={0.42}>
           <Path
-            d={`M ${frame.trainerX + 6} 70 Q ${frame.trainerX - 10} 112 ${frame.trainerX - 6} 160`}
+            d={`M ${trainerX + 6} 70 Q ${trainerX - 10} 112 ${trainerX - 6} 160`}
             stroke={palette.accentForest}
             strokeWidth={18}
             strokeLinecap="round"
             fill="none"
           />
           <Ellipse
-            cx={frame.trainerX - 12}
+            cx={trainerX - 12}
             cy={161}
             rx={13}
             ry={5.5}
@@ -390,8 +233,177 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           />
         </G>
       )}
+    </Svg>
+  );
+});
 
-      {/* Tapered Lure Motion Ribbon + Directional Arrowhead */}
+function renderIKLimb(
+  key: string,
+  ik: TwoBoneIKSolution,
+  upperColor: string,
+  lowerColor: string,
+  pawColor: string,
+  toeLineColor: string,
+  facing: number,
+  groundY: number,
+  shadowColor: string,
+  isHind: boolean
+) {
+  const pawAirGap = Math.max(0, groundY - 3.2 - ik.end.y);
+  const aoOpacity = Math.max(0.05, 1 - pawAirGap / 14);
+  const aoRadiusX = Math.max(3, 6.8 - pawAirGap * 0.25);
+
+  return (
+    <G key={key}>
+      <Ellipse
+        cx={ik.end.x + 1.5 * facing}
+        cy={groundY + 0.5}
+        rx={aoRadiusX}
+        ry={1.9}
+        fill={shadowColor}
+        opacity={aoOpacity}
+      />
+      {isHind && (
+        <G
+          transform={`rotate(${ik.upperAngleDeg} ${ik.root.x} ${ik.root.y})`}
+        >
+          <Ellipse
+            cx={ik.root.x + 8}
+            cy={ik.root.y}
+            rx={11.5}
+            ry={7.6}
+            fill={upperColor}
+          />
+        </G>
+      )}
+      <Line
+        x1={ik.root.x}
+        y1={ik.root.y}
+        x2={ik.joint.x}
+        y2={ik.joint.y}
+        stroke={upperColor}
+        strokeWidth={isHind ? 9.8 : 8.8}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={ik.joint.x}
+        y1={ik.joint.y}
+        x2={ik.end.x}
+        y2={ik.end.y}
+        stroke={lowerColor}
+        strokeWidth={7.6}
+        strokeLinecap="round"
+      />
+      <Ellipse
+        cx={ik.end.x + 2.2 * facing}
+        cy={ik.end.y + 0.6}
+        rx={5.6}
+        ry={3.5}
+        fill={pawColor}
+      />
+      <Line
+        x1={ik.end.x + 4.4 * facing}
+        y1={ik.end.y + 0.2}
+        x2={ik.end.x + 4.4 * facing}
+        y2={ik.end.y + 3.1}
+        stroke={toeLineColor}
+        strokeWidth={0.9}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+/**
+ * Gradient-free dynamic actor SVG layer (zero Java LinearGradient allocations per frame on Android!).
+ */
+const PuppyActorSvg = memo(function PuppyActorSvg({
+  frame,
+  palette,
+  isDark,
+}: PuppyRigProps) {
+  const geom = useMemo(() => computeRigGeometry(frame), [frame]);
+  const {
+    bobo,
+    hand,
+    leash,
+    prop,
+    crateDoorOpen,
+    speech,
+    calmRing,
+    pawChecks,
+    noHandsIcon,
+  } = frame;
+  const f = geom.facing;
+  const fSign = geom.facingSign;
+
+  const coatSheen = '#E2A568';
+  const coatMain = '#D89656';
+  const coatFar = '#AA6B34';
+  const coatEarOuter = '#B57339';
+  const coatEarInner = '#8E5323';
+  const coatCream = '#F8EAD2';
+  const pawToeLine = 'rgba(138, 92, 48, 0.35)';
+  const noseInk = '#251D18';
+  const tonguePink = '#E57A77';
+  const blushPink = 'rgba(208, 94, 82, 0.20)';
+  const contactShadow = isDark ? 'rgba(0,0,0,0.52)' : 'rgba(38,31,20,0.16)';
+  const skinMain = isDark ? '#E4B896' : '#EEC6A8';
+  const skinShade = isDark ? '#CE9E7B' : '#DBA986';
+  const skinStroke = isDark ? '#AD7F5E' : '#C28F6D';
+
+  const torsoPath = `M ${geom.hip.x} ${geom.hip.y - geom.hipRadius * 0.94} C ${geom.torsoTopCtrl1.x} ${geom.torsoTopCtrl1.y}, ${geom.torsoTopCtrl2.x} ${geom.torsoTopCtrl2.y}, ${geom.chest.x} ${geom.chest.y - geom.chestRadius * 0.95} A ${geom.chestRadius} ${geom.chestRadius} 0 0 ${fSign === 1 ? 1 : 0} ${geom.chest.x} ${geom.chest.y + geom.chestRadius * 0.96} C ${geom.torsoBotCtrl1.x} ${geom.torsoBotCtrl1.y}, ${geom.torsoBotCtrl2.x} ${geom.torsoBotCtrl2.y}, ${geom.hip.x} ${geom.hip.y + geom.hipRadius * 0.85} A ${geom.hipRadius} ${geom.hipRadius * 0.92} 0 0 ${fSign === 1 ? 1 : 0} ${geom.hip.x} ${geom.hip.y - geom.hipRadius * 0.94} Z`;
+
+  const leashStartX = geom.collar.x + 5 * f;
+  const leashStartY = geom.collar.y + 4;
+  const leashMidX = (leashStartX + leash.handX) / 2;
+  const leashMidY =
+    (leashStartY + leash.handY) / 2 +
+    leash.slack * 44 +
+    (1 - leash.slack) * 1.5;
+
+  const burstBg =
+    speech?.tone === 'forest'
+      ? palette.accentForest
+      : speech?.tone === 'terracotta'
+        ? palette.accentTerracotta
+        : palette.accentOchre;
+
+  const armOriginX = VIEW_W + 14;
+  const armOriginY = Math.min(168, Math.max(82, hand.y + 20));
+
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      {/* Dynamic cot paw-contact indicators */}
+      {prop === 'cot' &&
+        [0, 1, 2, 3].map((i) => {
+          const lit = (pawChecks ?? 0) > i;
+          return (
+            <G key={`cot-paw-${i}`}>
+              {lit && (
+                <Circle
+                  cx={147 + i * 16}
+                  cy={144.5}
+                  r={5.2}
+                  fill={palette.accentForest}
+                  opacity={0.22}
+                />
+              )}
+              <Circle
+                cx={147 + i * 16}
+                cy={144.5}
+                r={2.6}
+                fill={lit ? palette.accentForest : palette.bgSubtleTrack}
+              />
+            </G>
+          );
+        })}
+
       {hand.visible && hand.trail && hand.trail.length >= 3 && (
         <G opacity={0.82}>
           <Path
@@ -418,7 +430,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* Soft Body Ground Ambient-Occlusion Shadow */}
       <Ellipse
         cx={bobo.x}
         cy={geom.groundY + 1.5}
@@ -427,7 +438,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         fill={contactShadow}
       />
 
-      {/* Tactile Settle Dust Wisps on Sit / Down / Recall Landing */}
       {bobo.dustPuff && (
         <G opacity={1 - bobo.dustPuff.progress}>
           <Circle
@@ -445,9 +455,7 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* === ARTICULATED PIXAR-GRADE BOBO THE PUPPY === */}
       <G>
-        {/* 2-Segment Curved Wagging Tail with Secondary Whip Follow-Through & Cream Tip */}
         <Path
           d={`M ${geom.tailRoot.x} ${geom.tailRoot.y} Q ${geom.tailMid.x} ${geom.tailMid.y} ${geom.tailTip.x} ${geom.tailTip.y}`}
           stroke={coatEarOuter}
@@ -455,9 +463,13 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           strokeLinecap="round"
           fill="none"
         />
-        <Circle cx={geom.tailTip.x} cy={geom.tailTip.y} r={3.8} fill={coatCream} />
+        <Circle
+          cx={geom.tailTip.x}
+          cy={geom.tailTip.y}
+          r={3.8}
+          fill={coatCream}
+        />
 
-        {/* Far-Side 2-Bone IK Limbs (Depth Shaded) */}
         {renderIKLimb(
           'far-hind',
           geom.farHindIK,
@@ -483,21 +495,23 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           false
         )}
 
-        {/* Organic Shaped Ribcage, Withers & Tummy-Tuck Torso */}
-        <Path d={torsoPath} fill="url(#coatGrad)" />
-
-        {/* Soft Cream Brisket & Belly Patch */}
+        <Path d={torsoPath} fill={coatMain} />
         <Path
-          d={`M ${lerp(geom.hip.x, geom.chest.x, 0.24)} ${lerp(geom.hip.y, geom.chest.y, 0.24) + 7}
-              Q ${(geom.hip.x + geom.chest.x) / 2} ${(geom.hip.y + geom.chest.y) / 2 + 12 + bobo.breath * 0.7}
-                ${geom.chest.x + 5 * f} ${geom.chest.y + 7}`}
+          d={`M ${geom.hip.x + 2 * f} ${geom.hip.y - geom.hipRadius * 0.72} C ${geom.torsoTopCtrl1.x} ${geom.torsoTopCtrl1.y + 2}, ${geom.torsoTopCtrl2.x} ${geom.torsoTopCtrl2.y + 2}, ${geom.chest.x - 2 * f} ${geom.chest.y - geom.chestRadius * 0.72}`}
+          stroke={coatSheen}
+          strokeWidth={5}
+          strokeLinecap="round"
+          fill="none"
+        />
+
+        <Path
+          d={`M ${lerp(geom.hip.x, geom.chest.x, 0.24)} ${lerp(geom.hip.y, geom.chest.y, 0.24) + 7} Q ${(geom.hip.x + geom.chest.x) / 2} ${(geom.hip.y + geom.chest.y) / 2 + 12 + bobo.breath * 0.7} ${geom.chest.x + 5 * f} ${geom.chest.y + 7}`}
           stroke={coatCream}
           strokeWidth={8.5}
           strokeLinecap="round"
           fill="none"
         />
 
-        {/* Fluffy Chest Fur Tuft & Sculpted Neck Bridge */}
         <Line
           x1={geom.chest.x + 2 * f}
           y1={geom.chest.y - 3}
@@ -514,7 +528,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           fill={coatCream}
         />
 
-        {/* Near-Side 2-Bone IK Limbs (Rich Caramel + Cream Socks) */}
         {renderIKLimb(
           'near-hind',
           geom.nearHindIK,
@@ -540,7 +553,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           false
         )}
 
-        {/* Forest-Green Collar + Physics-Swinging Gold ID Tag */}
         <Line
           x1={geom.collar.x - 8 * f}
           y1={geom.collar.y - 3.5}
@@ -567,20 +579,24 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           strokeWidth={0.8}
         />
 
-        {/* === EXPRESSIVE LAYERED PUPPY HEAD === */}
         <G
           transform={`rotate(${geom.headAngleDeg} ${geom.headCenter.x} ${geom.headCenter.y})`}
         >
-          {/* Cranium & warm brow crown */}
           <Ellipse
             cx={geom.headCenter.x}
             cy={geom.headCenter.y}
             rx={17.8}
             ry={16.8}
-            fill="url(#coatGrad)"
+            fill={coatMain}
+          />
+          <Ellipse
+            cx={geom.headCenter.x - 1 * f}
+            cy={geom.headCenter.y - 5}
+            rx={13}
+            ry={9}
+            fill={coatSheen}
           />
 
-          {/* Lower Jaw & Happy Pink Puppy Tongue */}
           {(bobo.mouthOpen > 0.08 || bobo.tongueOut > 0.08) && (
             <G>
               <Ellipse
@@ -592,9 +608,7 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
               />
               {bobo.tongueOut > 0.08 && (
                 <Path
-                  d={`M ${geom.headCenter.x + 13 * f} ${geom.headCenter.y + 6.5}
-                      Q ${geom.headCenter.x + (17 + bobo.tongueOut * 5) * f} ${geom.headCenter.y + 11 + bobo.tongueOut * 4.5}
-                        ${geom.headCenter.x + 11 * f} ${geom.headCenter.y + 10 + bobo.tongueOut * 3.5}`}
+                  d={`M ${geom.headCenter.x + 13 * f} ${geom.headCenter.y + 6.5} Q ${geom.headCenter.x + (17 + bobo.tongueOut * 5) * f} ${geom.headCenter.y + 11 + bobo.tongueOut * 4.5} ${geom.headCenter.x + 11 * f} ${geom.headCenter.y + 10 + bobo.tongueOut * 3.5}`}
                   fill={tonguePink}
                 />
               )}
@@ -610,30 +624,19 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             </G>
           )}
 
-          {/* Sculpted Cream Snout & Smiling Cheek Puff */}
           <Path
-            d={`M ${geom.headCenter.x + 5 * f} ${geom.headCenter.y - 2.5}
-                Q ${geom.headCenter.x + 22.5 * f} ${geom.headCenter.y - 2.5}
-                  ${geom.headCenter.x + 22 * f} ${geom.headCenter.y + 4.5}
-                Q ${geom.headCenter.x + 20 * f} ${geom.headCenter.y + 10.2}
-                  ${geom.headCenter.x + 7 * f} ${geom.headCenter.y + 9.2}
-                Q ${geom.headCenter.x + 2 * f} ${geom.headCenter.y + 5.5}
-                  ${geom.headCenter.x + 5 * f} ${geom.headCenter.y - 2.5} Z`}
+            d={`M ${geom.headCenter.x + 5 * f} ${geom.headCenter.y - 2.5} Q ${geom.headCenter.x + 22.5 * f} ${geom.headCenter.y - 2.5} ${geom.headCenter.x + 22 * f} ${geom.headCenter.y + 4.5} Q ${geom.headCenter.x + 20 * f} ${geom.headCenter.y + 10.2} ${geom.headCenter.x + 7 * f} ${geom.headCenter.y + 9.2} Q ${geom.headCenter.x + 2 * f} ${geom.headCenter.y + 5.5} ${geom.headCenter.x + 5 * f} ${geom.headCenter.y - 2.5} Z`}
             fill={coatCream}
           />
 
-          {/* Subtle Smiling Mouth Corner */}
           <Path
-            d={`M ${geom.headCenter.x + 10.5 * f} ${geom.headCenter.y + 6.2}
-                Q ${geom.headCenter.x + 15 * f} ${geom.headCenter.y + 8.4}
-                  ${geom.headCenter.x + 18.5 * f} ${geom.headCenter.y + 5.8}`}
+            d={`M ${geom.headCenter.x + 10.5 * f} ${geom.headCenter.y + 6.2} Q ${geom.headCenter.x + 15 * f} ${geom.headCenter.y + 8.4} ${geom.headCenter.x + 18.5 * f} ${geom.headCenter.y + 5.8}`}
             stroke={coatEarInner}
             strokeWidth={1.3}
             strokeLinecap="round"
             fill="none"
           />
 
-          {/* Glossy Dark Nose + Specular Catchlight */}
           <Ellipse
             cx={geom.headCenter.x + 21.5 * f}
             cy={geom.headCenter.y + 1.2}
@@ -650,7 +653,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             opacity={0.75}
           />
 
-          {/* Warm Joyful Cheek Blush on Payoff */}
           {bobo.happyEyes && (
             <Ellipse
               cx={geom.headCenter.x + 9.5 * f}
@@ -661,23 +663,17 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             />
           )}
 
-          {/* Expressive Eyebrow Arc */}
           <Path
-            d={`M ${geom.headCenter.x + 3.8 * f} ${geom.headCenter.y - 7.8 - bobo.browLift * 1.4}
-                Q ${geom.headCenter.x + 8.2 * f} ${geom.headCenter.y - 10.2 - bobo.browLift * 1.8}
-                  ${geom.headCenter.x + 12.2 * f} ${geom.headCenter.y - 7.6 - bobo.browLift * 0.6}`}
+            d={`M ${geom.headCenter.x + 3.8 * f} ${geom.headCenter.y - 7.8 - bobo.browLift * 1.4} Q ${geom.headCenter.x + 8.2 * f} ${geom.headCenter.y - 10.2 - bobo.browLift * 1.8} ${geom.headCenter.x + 12.2 * f} ${geom.headCenter.y - 7.6 - bobo.browLift * 0.6}`}
             stroke={coatEarInner}
             strokeWidth={1.6}
             strokeLinecap="round"
             fill="none"
           />
 
-          {/* Gaze-Tracking Eye + Dual Pixar Catchlights + Natural Periodic Blink */}
           {bobo.happyEyes ? (
             <Path
-              d={`M ${geom.headCenter.x + 4.4 * f} ${geom.headCenter.y - 2.6}
-                  Q ${geom.headCenter.x + 8.4 * f} ${geom.headCenter.y - 7.4}
-                    ${geom.headCenter.x + 12.2 * f} ${geom.headCenter.y - 2.6}`}
+              d={`M ${geom.headCenter.x + 4.4 * f} ${geom.headCenter.y - 2.6} Q ${geom.headCenter.x + 8.4 * f} ${geom.headCenter.y - 7.4} ${geom.headCenter.x + 12.2 * f} ${geom.headCenter.y - 2.6}`}
               stroke={noseInk}
               strokeWidth={2.3}
               strokeLinecap="round"
@@ -695,21 +691,18 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             />
           ) : (
             <G>
-              {/* Sclera rim */}
               <Circle
                 cx={geom.headCenter.x + 8.2 * f}
                 cy={geom.headCenter.y - 3.6}
                 r={3.7}
                 fill="#FFFDF9"
               />
-              {/* Gaze-tracking iris/pupil */}
               <Circle
                 cx={geom.headCenter.x + 8.2 * f + geom.pupilOffset.x}
                 cy={geom.headCenter.y - 3.6 + geom.pupilOffset.y}
                 r={3.1}
                 fill={noseInk}
               />
-              {/* Dual Pixar specular catchlights */}
               <Circle
                 cx={geom.headCenter.x + 9.2 * f + geom.pupilOffset.x * 0.5}
                 cy={geom.headCenter.y - 4.7 + geom.pupilOffset.y * 0.5}
@@ -727,24 +720,15 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
           )}
         </G>
 
-        {/* 2-Layer Floppy Puppy Ear Driven by 2nd-Order Damped Spring Follow-Through */}
         <G
           transform={`rotate(${geom.earAngleDeg} ${geom.earPivot.x} ${geom.earPivot.y})`}
         >
           <Path
-            d={`M ${geom.earPivot.x - 3 * f} ${geom.earPivot.y - 1}
-                Q ${geom.earPivot.x - 13 * f} ${geom.earPivot.y + 8}
-                  ${geom.earPivot.x - 9 * f} ${geom.earPivot.y + 21}
-                Q ${geom.earPivot.x - 2 * f} ${geom.earPivot.y + 25}
-                  ${geom.earPivot.x + 3.5 * f} ${geom.earPivot.y + 18}
-                Q ${geom.earPivot.x + 5 * f} ${geom.earPivot.y + 7}
-                  ${geom.earPivot.x - 3 * f} ${geom.earPivot.y - 1} Z`}
+            d={`M ${geom.earPivot.x - 3 * f} ${geom.earPivot.y - 1} Q ${geom.earPivot.x - 13 * f} ${geom.earPivot.y + 8} ${geom.earPivot.x - 9 * f} ${geom.earPivot.y + 21} Q ${geom.earPivot.x - 2 * f} ${geom.earPivot.y + 25} ${geom.earPivot.x + 3.5 * f} ${geom.earPivot.y + 18} Q ${geom.earPivot.x + 5 * f} ${geom.earPivot.y + 7} ${geom.earPivot.x - 3 * f} ${geom.earPivot.y - 1} Z`}
             fill={coatEarOuter}
           />
           <Path
-            d={`M ${geom.earPivot.x - 3 * f} ${geom.earPivot.y + 3}
-                Q ${geom.earPivot.x - 8 * f} ${geom.earPivot.y + 11}
-                  ${geom.earPivot.x - 5.5 * f} ${geom.earPivot.y + 18}`}
+            d={`M ${geom.earPivot.x - 3 * f} ${geom.earPivot.y + 3} Q ${geom.earPivot.x - 8 * f} ${geom.earPivot.y + 11} ${geom.earPivot.x - 5.5 * f} ${geom.earPivot.y + 18}`}
             stroke={coatEarInner}
             strokeWidth={2.2}
             strokeLinecap="round"
@@ -754,10 +738,8 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       </G>
 
-      {/* === PROP FOREGROUND LAYER: CRATE FRONT WIRE ARCH & 3D SWINGING DOOR (In FRONT of BoBo!) === */}
       {prop === 'crate' && (
         <G>
-          {/* Front frame arch */}
           <Rect
             x={54}
             y={64}
@@ -768,51 +750,30 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stroke={isDark ? '#65756B' : '#968973'}
             strokeWidth={2.6}
           />
-          {/* Hinged Threshold Door at x=174 (3D foreshortened swing) */}
-          <G>
-            <Path
-              d={`M 174 68
-                  L ${174 + crateDoorOpen * 34} ${68 + crateDoorOpen * 5}
-                  L ${174 + crateDoorOpen * 34} ${160 - crateDoorOpen * 4}
-                  L 174 160 Z`}
-              fill={
-                isDark
-                  ? 'rgba(63, 164, 123, 0.08)'
-                  : 'rgba(29, 91, 67, 0.06)'
-              }
+          <Path
+            d={`M 174 68 L ${174 + crateDoorOpen * 34} ${68 + crateDoorOpen * 5} L ${174 + crateDoorOpen * 34} ${160 - crateDoorOpen * 4} L 174 160 Z`}
+            fill={
+              isDark ? 'rgba(63, 164, 123, 0.08)' : 'rgba(29, 91, 67, 0.06)'
+            }
+            stroke={palette.accentForest}
+            strokeWidth={2.6}
+            strokeLinejoin="round"
+          />
+          {[94, 126].map((hy) => (
+            <Line
+              key={`door-bar-${hy}`}
+              x1={174}
+              y1={hy}
+              x2={174 + crateDoorOpen * 34}
+              y2={hy}
               stroke={palette.accentForest}
-              strokeWidth={2.6}
-              strokeLinejoin="round"
+              strokeWidth={1.6}
+              opacity={0.75}
             />
-            {/* Horizontal door grid bars */}
-            {[94, 126].map((hy) => (
-              <Line
-                key={`door-bar-${hy}`}
-                x1={174}
-                y1={hy}
-                x2={174 + crateDoorOpen * 34}
-                y2={hy}
-                stroke={palette.accentForest}
-                strokeWidth={1.6}
-                opacity={0.75}
-              />
-            ))}
-          </G>
-          <SvgText
-            x={114}
-            y={180}
-            fontSize={9.5}
-            fontWeight="700"
-            letterSpacing={0.8}
-            fill={palette.inkMuted}
-            textAnchor="middle"
-          >
-            OPEN-DOOR THRESHOLD
-          </SvgText>
+          ))}
         </G>
       )}
 
-      {/* === HOUSE LEASH + 1 FT STEADY SPACE GAUGE === */}
       {leash.visible && (
         <G>
           <Path
@@ -826,70 +787,59 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             strokeLinecap="round"
             fill="none"
           />
-          {/* Snap swivel clip at collar */}
-          <Circle
-            cx={leashStartX}
-            cy={leashStartY}
-            r={2.5}
-            fill="#C89648"
-          />
-          {leash.showOneFootGauge && (
-            <G opacity={0.94}>
-              {/* Clean horizontal dimension bracket below leash — zero text strike-through! */}
-              {(() => {
-                const bx1 = leashStartX + 10;
-                const bx2 = leash.handX - 10;
-                const by = Math.max(leashStartY, leash.handY) + 18;
-                const mid = (bx1 + bx2) / 2;
-                return (
-                  <G>
-                    <Line
-                      x1={bx1}
-                      y1={by - 3}
-                      x2={bx1}
-                      y2={by + 3}
-                      stroke={palette.accentTerracottaInk}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                    />
-                    <Line
-                      x1={bx2}
-                      y1={by - 3}
-                      x2={bx2}
-                      y2={by + 3}
-                      stroke={palette.accentTerracottaInk}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                    />
-                    <Line
-                      x1={bx1}
-                      y1={by}
-                      x2={bx2}
-                      y2={by}
-                      stroke={palette.accentTerracottaInk}
-                      strokeWidth={1.3}
-                      strokeDasharray="3 3"
-                    />
-                    <SvgText
-                      x={mid}
-                      y={by + 12}
-                      fontSize={9}
-                      fontWeight="800"
-                      letterSpacing={0.6}
-                      fill={palette.accentTerracottaInk}
-                      textAnchor="middle"
-                    >
-                      1 FT STEADY LEASH
-                    </SvgText>
-                  </G>
-                );
-              })()}
-            </G>
-          )}
+          <Circle cx={leashStartX} cy={leashStartY} r={2.5} fill="#C89648" />
+          {leash.showOneFootGauge &&
+            (() => {
+              const bx1 = leashStartX + 10;
+              const bx2 = leash.handX - 10;
+              const by = Math.max(leashStartY, leash.handY) + 18;
+              const mid = (bx1 + bx2) / 2;
+              return (
+                <G opacity={0.94}>
+                  <Line
+                    x1={bx1}
+                    y1={by - 3}
+                    x2={bx1}
+                    y2={by + 3}
+                    stroke={palette.accentTerracottaInk}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+                  <Line
+                    x1={bx2}
+                    y1={by - 3}
+                    x2={bx2}
+                    y2={by + 3}
+                    stroke={palette.accentTerracottaInk}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+                  <Line
+                    x1={bx1}
+                    y1={by}
+                    x2={bx2}
+                    y2={by}
+                    stroke={palette.accentTerracottaInk}
+                    strokeWidth={1.3}
+                    strokeDasharray="3 3"
+                  />
+                  <SvgText
+                    x={mid}
+                    y={by + 12}
+                    fontSize={9}
+                    fontWeight="800"
+                    letterSpacing={0.6}
+                    fill={palette.accentTerracottaInk}
+                    textAnchor="middle"
+                  >
+                    1 FT STEADY LEASH
+                  </SvgText>
+                </G>
+              );
+            })()}
         </G>
       )}
 
-      {/* Diegetic "Hands Off" Crossed-Palm Visual Cue during Bite Protocol */}
       {noHandsIcon && (
         <G
           opacity={noHandsIcon.opacity * 0.92}
@@ -924,10 +874,8 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* === ARTICULATED TRAINER FOREARM, SLEEVE & SCULPTED MULTI-FINGER HAND === */}
       {hand.visible && (
         <G>
-          {/* Kibble morsel & parabolic delivery arc */}
           {hand.item === 'kibble' && (
             <G>
               {(!hand.dropKibbleProgress || hand.dropKibbleProgress < 0.15) && (
@@ -964,7 +912,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             </G>
           )}
 
-          {/* Braided Two-Knot Active Tug Toy */}
           {hand.item === 'toy' && (
             <G
               transform={`rotate(${hand.toyWiggleDeg ?? 0} ${hand.x - 8} ${hand.y})`}
@@ -999,22 +946,19 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             </G>
           )}
 
-          {/* Calm touch ripples for Boring Hands */}
           {hand.item === 'open-calm' && (
-            <G opacity={0.55}>
-              <Circle
-                cx={hand.x - 6}
-                cy={hand.y + 2}
-                r={18}
-                stroke={palette.accentForest}
-                strokeWidth={1.3}
-                strokeDasharray="3 3"
-                fill="none"
-              />
-            </G>
+            <Circle
+              cx={hand.x - 6}
+              cy={hand.y + 2}
+              r={18}
+              stroke={palette.accentForest}
+              strokeWidth={1.3}
+              strokeDasharray="3 3"
+              fill="none"
+              opacity={0.55}
+            />
           )}
 
-          {/* Graceful Forearm & Botanical Knit Sleeve extending from right frame edge */}
           <Path
             d={`M ${armOriginX} ${armOriginY} Q ${(armOriginX + hand.x) / 2 + 12} ${(armOriginY + hand.y) / 2 - 4} ${hand.x + 12} ${hand.y - 1}`}
             stroke={palette.accentForest}
@@ -1022,7 +966,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             strokeLinecap="round"
             fill="none"
           />
-          {/* Rolled cream cuff */}
           <Line
             x1={hand.x + 11}
             y1={hand.y - 8}
@@ -1033,20 +976,16 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             strokeLinecap="round"
           />
 
-          {/* Sculpted Multi-Finger Hand rotated around wrist */}
           <G
             transform={`translate(${hand.x}, ${hand.y}) rotate(${hand.wristAngleDeg})`}
           >
-            {/* Warm sculpted palm */}
             <Path
               d="M 10 -6 Q 1 -8 -5 -4 Q -9 1 -4 7 Q 3 9 10 5 Z"
               fill={skinMain}
               stroke={skinStroke}
               strokeWidth={1}
             />
-
             {hand.item === 'open-calm' ? (
-              /* Relaxed, low, flat open hand with gentle layered fingers */
               <G>
                 <Path
                   d="M -3 -4 L -16 -3"
@@ -1075,7 +1014,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
                 />
               </G>
             ) : hand.item === 'kibble' ? (
-              /* Precision thumb + forefinger lure pinch */
               <G>
                 <Path
                   d="M -3 -4 Q -10 -4 -13 2"
@@ -1093,7 +1031,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
                 />
               </G>
             ) : (
-              /* Firm ergonomic grip around leash handle or tug toy */
               <G>
                 <Rect
                   x={-9}
@@ -1118,7 +1055,6 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* === 2-SECOND CALM COUNTDOWN RING === */}
       {calmRing && (
         <G>
           <Circle
@@ -1155,13 +1091,11 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
         </G>
       )}
 
-      {/* === DIEGETIC MARKER / CUE SPEECH BURST + PIXAR CELEBRATION RAYS === */}
       {speech && speech.scale > 0.05 && (
         <G
           opacity={Math.min(1, speech.scale * 1.4)}
           transform={`translate(${speech.x}, ${speech.y}) scale(${0.72 + speech.scale * 0.28})`}
         >
-          {/* Joyful radiating marker rays on "Yes!" and "Break!" */}
           {speech.celebrate && (
             <G opacity={0.75}>
               {[
@@ -1194,11 +1128,7 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
             stroke={isDark ? '#181D1A' : '#FFFDF9'}
             strokeWidth={2}
           />
-          {/* Subtle speech tail pointing toward BoBo */}
-          <Polygon
-            points="-12,13 -4,13 -15,21"
-            fill={burstBg}
-          />
+          <Polygon points="-12,13 -4,13 -15,21" fill={burstBg} />
           <SvgText
             x={0}
             y={5}
@@ -1213,4 +1143,53 @@ export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
       )}
     </Svg>
   );
+});
+
+export function PuppyRig({ frame, palette, isDark }: PuppyRigProps) {
+  return (
+    <View style={styles.layerWrap}>
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+      >
+        <PuppyBackdropSvg
+          prop={frame.prop}
+          trainerX={frame.trainerX}
+          palette={palette}
+          isDark={isDark}
+        />
+      </View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <PuppyActorSvg frame={frame} palette={palette} isDark={isDark} />
+      </View>
+    </View>
+  );
 }
+
+/**
+ * Isolated leaf stage for Native Android/iOS so frame updates re-render ONLY
+ * `<PuppyActorSvg>` (never `<PuppyBackdropSvg>` or outer controls/captions).
+ */
+export const NativePuppyStage = forwardRef<
+  NativePuppyStageHandle,
+  { initialFrame: SceneFrame; palette: ThemePalette; isDark: boolean }
+>(function NativePuppyStage({ initialFrame, palette, isDark }, ref) {
+  const [frame, setFrame] = useState<SceneFrame>(initialFrame);
+
+  useImperativeHandle(ref, () => ({
+    setFrame(next: SceneFrame) {
+      setFrame(next);
+    },
+  }));
+
+  return <PuppyRig frame={frame} palette={palette} isDark={isDark} />;
+});
+
+const styles = StyleSheet.create({
+  layerWrap: {
+    width: '100%',
+    height: '100%',
+  },
+});

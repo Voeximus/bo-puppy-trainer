@@ -27,7 +27,7 @@ const DIAL_STROKE = 7.5;
 const DIAL_RADIUS = (DIAL_SIZE - DIAL_STROKE) / 2;
 const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS;
 
-export function DrillTimer({
+export const DrillTimer = React.memo(function DrillTimer({
   drillTitle,
   targetCommands,
   rewardLabel,
@@ -314,7 +314,7 @@ export function DrillTimer({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {

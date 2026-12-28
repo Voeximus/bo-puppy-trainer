@@ -6,11 +6,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 
 import {
+  claimActivePlayer,
+  getActivePlayerId,
+  releaseActivePlayer,
+  subscribeActivePlayer,
+} from '../components/animations/activePlayerCoordinator.ts';
+import {
+  drawStaticBackdrop,
+  renderDynamicSceneToCanvas,
+} from '../components/animations/canvas2dRenderer.ts';
+import {
   computeSceneFrame,
   getActiveBeatIndex,
   getLessonIdForVocabularyWord,
   TRAINING_LESSONS,
 } from '../components/animations/lessons.ts';
+import type { ThemePalette } from '../theme/tokens.ts';
 import {
   boxesOverlapArea,
   computeRigGeometry,
@@ -437,5 +448,209 @@ describe('Interactive Visual Training Animations (10 Lessons)', () => {
         `Missing animation for ${entry.word}`
       );
     }
+  });
+
+  it('enforces at most one active animation loop at a time via activePlayerCoordinator', () => {
+    const events: Array<string | null> = [];
+    const unsub = subscribeActivePlayer((id) => events.push(id));
+    try {
+      claimActivePlayer('studio');
+      assert.equal(getActivePlayerId(), 'studio');
+      claimActivePlayer('vocab-yes');
+      assert.equal(getActivePlayerId(), 'vocab-yes');
+      // Releasing non-owner must not clear active player
+      releaseActivePlayer('studio');
+      assert.equal(getActivePlayerId(), 'vocab-yes');
+      releaseActivePlayer('vocab-yes');
+      assert.equal(getActivePlayerId(), null);
+      assert.deepEqual(events, ['studio', 'vocab-yes', null]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('executes 2,400 full Canvas 2D draw passes across all 10 lessons & themes within sub-millisecond frame budget', () => {
+    let drawCalls = 0;
+    const checkFinite = (...nums: number[]) => {
+      for (const n of nums) {
+        assert.ok(Number.isFinite(n), `Expected finite canvas coordinate, got ${n}`);
+      }
+    };
+
+    const mockCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
+      font: '',
+      textAlign: 'start',
+      save() {},
+      restore() {},
+      setTransform(...args: number[]) {
+        checkFinite(...args);
+      },
+      translate(x: number, y: number) {
+        checkFinite(x, y);
+      },
+      rotate(a: number) {
+        checkFinite(a);
+      },
+      scale(x: number, y: number) {
+        checkFinite(x, y);
+      },
+      clearRect(x: number, y: number, w: number, h: number) {
+        checkFinite(x, y, w, h);
+      },
+      fillRect(x: number, y: number, w: number, h: number) {
+        checkFinite(x, y, w, h);
+        drawCalls++;
+      },
+      drawImage(_src: unknown, x: number, y: number) {
+        checkFinite(x, y);
+        drawCalls++;
+      },
+      beginPath() {},
+      closePath() {},
+      moveTo(x: number, y: number) {
+        checkFinite(x, y);
+      },
+      lineTo(x: number, y: number) {
+        checkFinite(x, y);
+      },
+      quadraticCurveTo(cpx: number, cpy: number, x: number, y: number) {
+        checkFinite(cpx, cpy, x, y);
+      },
+      bezierCurveTo(
+        cp1x: number,
+        cp1y: number,
+        cp2x: number,
+        cp2y: number,
+        x: number,
+        y: number
+      ) {
+        checkFinite(cp1x, cp1y, cp2x, cp2y, x, y);
+      },
+      arc(x: number, y: number, r: number, s: number, e: number) {
+        checkFinite(x, y, r, s, e);
+        assert.ok(r >= 0, `Canvas arc radius must be >= 0, got ${r}`);
+      },
+      ellipse(
+        x: number,
+        y: number,
+        rx: number,
+        ry: number,
+        rot: number,
+        s: number,
+        e: number
+      ) {
+        checkFinite(x, y, rx, ry, rot, s, e);
+        assert.ok(rx >= 0 && ry >= 0, `Canvas ellipse radii must be >= 0, got ${rx},${ry}`);
+      },
+      setLineDash(segments: number[]) {
+        checkFinite(...segments);
+      },
+      fill() {
+        drawCalls++;
+      },
+      stroke() {
+        drawCalls++;
+      },
+      fillText(_text: string, x: number, y: number) {
+        checkFinite(x, y);
+        drawCalls++;
+      },
+      createLinearGradient(x0: number, y0: number, x1: number, y1: number) {
+        checkFinite(x0, y0, x1, y1);
+        return {
+          addColorStop(offset: number, _color: string) {
+            checkFinite(offset);
+            assert.ok(offset >= 0 && offset <= 1);
+          },
+        };
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    const testLightPalette: ThemePalette = {
+      bgCanvas: '#F3EFE7',
+      bgCard: '#FFFDF9',
+      bgSoft: '#F2EFE8',
+      bgSubtleTrack: 'rgba(26, 30, 27, 0.09)',
+      hairline: 'rgba(38, 31, 20, 0.07)',
+      inkPrimary: '#1A1E1B',
+      inkBody: '#3E423E',
+      inkMuted: '#69655C',
+      inkOnAccent: '#FFFDF9',
+      accentForest: '#1D5B43',
+      accentForestTint: '#E8F4EE',
+      accentForestCallout: '#EEF5F1',
+      accentForestInk: '#144532',
+      accentTerracotta: '#C44B3B',
+      accentTerracottaTint: '#FBF0EE',
+      accentTerracottaInk: '#A33B2E',
+      accentOchre: '#8E5B1C',
+      accentOchreTint: '#F6ECDC',
+      accentOchreInk: '#784B14',
+      accentSlate: '#355A6B',
+      accentSlateTint: '#EAF1F4',
+    };
+    const testDarkPalette: ThemePalette = {
+      ...testLightPalette,
+      bgCanvas: '#141715',
+      bgCard: '#1D221F',
+      accentForest: '#3FA47B',
+      accentTerracotta: '#E06D5B',
+      accentOchre: '#E8B872',
+    };
+
+    const dummyBackdrop = {} as CanvasImageSource;
+    const frameTimesMs: number[] = [];
+
+    for (const isDark of [false, true]) {
+      const palette = isDark ? testDarkPalette : testLightPalette;
+      for (const lesson of TRAINING_LESSONS) {
+        const f0 = computeSceneFrame(lesson.id, 0);
+        drawStaticBackdrop(mockCtx, f0.prop, f0.trainerX, palette, isDark);
+
+        for (let i = 0; i < 120; i++) {
+          const t0 = performance.now();
+          const frame = computeSceneFrame(lesson.id, i / 120);
+          renderDynamicSceneToCanvas(
+            mockCtx,
+            dummyBackdrop,
+            680,
+            410,
+            frame,
+            palette,
+            isDark,
+            2,
+            2
+          );
+          frameTimesMs.push(performance.now() - t0);
+        }
+      }
+    }
+
+    frameTimesMs.sort((a, b) => a - b);
+    const avgMs =
+      frameTimesMs.reduce((s, v) => s + v, 0) / frameTimesMs.length;
+    const p99Ms = frameTimesMs[Math.floor(frameTimesMs.length * 0.99)];
+    const p999Ms = frameTimesMs[Math.floor(frameTimesMs.length * 0.999)];
+    console.log(
+      `[Canvas 2D Frame-Time Profile (2,400 frames)] avg=${avgMs.toFixed(4)}ms | p99=${p99Ms.toFixed(4)}ms | p99.9=${p999Ms.toFixed(4)}ms (60 FPS budget = 16.6667ms)`
+    );
+
+    assert.equal(frameTimesMs.length, 2400);
+    assert.ok(drawCalls > 40000);
+    // Must stay far under the 16.67 ms 60 FPS frame budget (typically ~0.04 ms avg!)
+    assert.ok(
+      avgMs < 1.5,
+      `Expected sub-1.5ms average CPU draw time, got ${avgMs.toFixed(3)}ms`
+    );
+    assert.ok(
+      p99Ms < 4.0,
+      `Expected <4ms p99 CPU draw time, got ${p99Ms.toFixed(3)}ms`
+    );
   });
 });

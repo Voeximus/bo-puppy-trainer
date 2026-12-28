@@ -34,9 +34,8 @@ export default function GuideScreen() {
 
   const [selectedLessonId, setSelectedLessonId] =
     useState<TrainingLessonId>('sit');
-  const [expandedWords, setExpandedWords] = useState<Record<string, boolean>>({
-    Yes: true,
-  });
+  // Single-open accordion (collapsed on load so only the top Visual Studio mounts & animates!)
+  const [expandedWord, setExpandedWord] = useState<string | null>(null);
 
   const activeLesson = getLessonById(selectedLessonId);
 
@@ -47,10 +46,7 @@ export default function GuideScreen() {
 
   const toggleWord = (word: string) => {
     triggerLightHaptic(preferences);
-    setExpandedWords((prev) => ({
-      ...prev,
-      [word]: !prev[word],
-    }));
+    setExpandedWord((prev) => (prev === word ? null : word));
   };
 
   return (
@@ -239,7 +235,7 @@ export default function GuideScreen() {
 
         <View style={styles.vocabList}>
           {VOCABULARY_GUIDE.map((entry) => {
-            const expanded = Boolean(expandedWords[entry.word]);
+            const expanded = expandedWord === entry.word;
             const lessonId = getLessonIdForVocabularyWord(entry.word);
             const tagColor =
               entry.category === 'marker'
@@ -306,7 +302,11 @@ export default function GuideScreen() {
                 {expanded && (
                   <View style={styles.vocabBody}>
                     {lessonId && (
-                      <TrainingAnimationPlayer lessonId={lessonId} compact />
+                      <TrainingAnimationPlayer
+                        lessonId={lessonId}
+                        compact
+                        autoPlay={false}
+                      />
                     )}
 
                     <View style={styles.vocabField}>

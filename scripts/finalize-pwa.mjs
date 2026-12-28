@@ -106,9 +106,17 @@ html = html.replace(
 const swRegisterScript = `
   <script>
     if ('serviceWorker' in navigator) {
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
       window.addEventListener('load', function () {
         navigator.serviceWorker
-          .register('${basePrefix}/sw.js', { scope: '${basePrefix}/' })
+          .register('${basePrefix}/sw.js', { scope: '${basePrefix}/', updateViaCache: 'none' })
+          .then(function (reg) { reg.update(); })
           .catch(function () {});
       });
     }

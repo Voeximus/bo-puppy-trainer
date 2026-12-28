@@ -1,8 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
+  Animated,
+  AppState,
   type GestureResponderEvent,
   type LayoutChangeEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,90 +26,242 @@ import { Fonts, Radii, Spacing } from '@/src/theme/tokens';
 import { useTheme } from '@/src/theme/useTheme';
 import { triggerLightHaptic } from '@/src/utils/feedback';
 import {
+  claimActivePlayer,
+  releaseActivePlayer,
+  subscribeActivePlayer,
+} from './activePlayerCoordinator';
+import {
   computeSceneFrame,
   getActiveBeatIndex,
   getLessonById,
+  type SceneFrame,
   type TrainingLessonId,
 } from './lessons';
-import { PuppyRig } from './PuppyRig';
+import { PuppyCanvasWeb, type PuppyCanvasWebHandle } from './PuppyCanvasWeb';
+import { NativePuppyStage, type NativePuppyStageHandle } from './PuppyRig';
 
 interface TrainingAnimationPlayerProps {
   lessonId: TrainingLessonId;
   compact?: boolean;
+  autoPlay?: boolean;
+  inModal?: boolean;
 }
+
+// Cap Native SVG bridge updates cleanly so 90Hz/120Hz mobile displays never flood the UI bridge
+const NATIVE_FRAME_INTERVAL_MS =
+  Platform.OS === 'android' ? 1000 / 36 : 1000 / 45;
 
 export function TrainingAnimationPlayer({
   lessonId,
   compact = false,
+  autoPlay = true,
+  inModal = false,
 }: TrainingAnimationPlayerProps) {
+  const instanceId = useId();
+  const [isRouteFocused, setIsRouteFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsRouteFocused(true);
+      return () => {
+        setIsRouteFocused(false);
+      };
+    }, [])
+  );
   const { palette, isDark } = useTheme();
   const preferences = useAppStore((s) => s.preferences);
+  const biteProtocolOpen = useAppStore((s) => s.biteProtocolOpen);
 
   const lesson = useMemo(() => getLessonById(lessonId), [lessonId]);
-  const [progress, setProgress] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const initialFrame = useMemo(
+    () => computeSceneFrame(lesson.id, 0),
+    [lesson.id]
+  );
+
+  // Continuous progress lives in a ref (ZERO 60Hz React tree re-renders!)
+  const progressRef = useRef(0);
+  const scrubberWidthRef = useRef(280);
+  const scrubberTranslateX = useRef(new Animated.Value(-280)).current;
+
+  const webCanvasRef = useRef<PuppyCanvasWebHandle | null>(null);
+  const nativeStageRef = useRef<NativePuppyStageHandle | null>(null);
+
+  const [playing, setPlaying] = useState(autoPlay);
   const [slowMo, setSlowMo] = useState(false);
-  const [scrubberWidth, setScrubberWidth] = useState(280);
+  const [appIsActive, setAppIsActive] = useState(
+    () => AppState.currentState === 'active'
+  );
+  const [activeBeatIndex, setActiveBeatIndex] = useState(0);
+  const [badgeWarning, setBadgeWarning] = useState<
+    SceneFrame['badgeWarning']
+  >(initialFrame.badgeWarning);
 
-  const rafRef = useRef<number | null>(null);
-  const lastTsRef = useRef<number | null>(null);
+  const beatIndexRef = useRef(0);
+  const badgeKeyRef = useRef(
+    initialFrame.badgeWarning
+      ? `${initialFrame.badgeWarning.tone}:${initialFrame.badgeWarning.text}`
+      : ''
+  );
+
+  const syncScrubber = useCallback(
+    (p01: number) => {
+      const w = scrubberWidthRef.current;
+      scrubberTranslateX.setValue((Math.max(0, Math.min(1, p01)) - 1) * w);
+    },
+    [scrubberTranslateX]
+  );
+
+  const pushFrameToStage = useCallback(
+    (p01: number) => {
+      const nextFrame = computeSceneFrame(lesson.id, p01);
+
+      if (Platform.OS === 'web') {
+        webCanvasRef.current?.drawFrame(nextFrame);
+      } else {
+        nativeStageRef.current?.setFrame(nextFrame);
+      }
+
+      syncScrubber(p01);
+
+      // Only trigger React state updates on discrete beat transitions (~0.4 Hz) or badge changes!
+      const nextBeat = getActiveBeatIndex(lesson, p01);
+      if (nextBeat !== beatIndexRef.current) {
+        beatIndexRef.current = nextBeat;
+        setActiveBeatIndex(nextBeat);
+      }
+
+      const nextBadgeKey = nextFrame.badgeWarning
+        ? `${nextFrame.badgeWarning.tone}:${nextFrame.badgeWarning.text}`
+        : '';
+      if (nextBadgeKey !== badgeKeyRef.current) {
+        badgeKeyRef.current = nextBadgeKey;
+        setBadgeWarning(nextFrame.badgeWarning);
+      }
+    },
+    [lesson, syncScrubber]
+  );
+
+  // Track OS foreground/background state so backgrounded apps burn 0% CPU
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      setAppIsActive(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Coordinate single active player across the entire app
+  useEffect(() => {
+    return subscribeActivePlayer((activeId) => {
+      if (activeId !== null && activeId !== instanceId) {
+        setPlaying(false);
+      }
+    });
+  }, [instanceId]);
+
+  // Reset cleanly when lessonId changes
+  useEffect(() => {
+    progressRef.current = 0;
+    beatIndexRef.current = 0;
+    setActiveBeatIndex(0);
+    const frame0 = computeSceneFrame(lesson.id, 0);
+    badgeKeyRef.current = frame0.badgeWarning
+      ? `${frame0.badgeWarning.tone}:${frame0.badgeWarning.text}`
+      : '';
+    setBadgeWarning(frame0.badgeWarning);
+
+    if (autoPlay) {
+      claimActivePlayer(instanceId);
+      setPlaying(true);
+    } else {
+      setPlaying(false);
+    }
+    pushFrameToStage(0);
+  }, [lesson.id, autoPlay, instanceId, pushFrameToStage]);
 
   useEffect(() => {
-    setProgress(0);
-    setPlaying(true);
-    lastTsRef.current = null;
-  }, [lessonId]);
+    return () => {
+      releaseActivePlayer(instanceId);
+    };
+  }, [instanceId]);
 
-  // Smooth 60 FPS requestAnimationFrame loop
+  // Effective visibility gate:
+  // - Background tabs (`!isRouteFocused`), covered screens (`biteProtocolOpen && !inModal`),
+  //   and backgrounded apps (`!appIsActive`) halt 100% of RAF ticks immediately!
+  const isEffectivelyVisible =
+    appIsActive &&
+    (inModal ? biteProtocolOpen : isRouteFocused && !biteProtocolOpen);
+
   useEffect(() => {
-    if (!playing) {
-      lastTsRef.current = null;
+    if (!playing || !isEffectivelyVisible) {
       return;
     }
 
+    claimActivePlayer(instanceId);
+
     let cancelled = false;
+    let rafId: number | null = null;
+    let lastStepTs: number | null = null;
+    let lastNativePaintTs = 0;
+
     const step = (ts: number) => {
       if (cancelled) return;
-      if (lastTsRef.current !== null) {
-        const dtSec = Math.min(
-          0.08,
-          Math.max(0, (ts - lastTsRef.current) / 1000)
-        );
+
+      if (lastStepTs !== null) {
+        const dtSec = Math.min(0.08, Math.max(0, (ts - lastStepTs) / 1000));
         const speed = slowMo ? 0.5 : 1.0;
-        const delta = (dtSec * speed) / lesson.cycleSeconds;
-        setProgress((prev) => (prev + delta) % 1);
+        progressRef.current =
+          (progressRef.current + (dtSec * speed) / lesson.cycleSeconds) % 1;
+
+        if (Platform.OS === 'web') {
+          pushFrameToStage(progressRef.current);
+        } else if (ts - lastNativePaintTs >= NATIVE_FRAME_INTERVAL_MS) {
+          lastNativePaintTs = ts;
+          pushFrameToStage(progressRef.current);
+        }
+      } else {
+        lastNativePaintTs = ts;
+        pushFrameToStage(progressRef.current);
       }
-      lastTsRef.current = ts;
-      rafRef.current = requestAnimationFrame(step);
+
+      lastStepTs = ts;
+      rafId = requestAnimationFrame(step);
     };
 
-    rafRef.current = requestAnimationFrame(step);
+    rafId = requestAnimationFrame(step);
     return () => {
       cancelled = true;
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
       }
     };
-  }, [playing, slowMo, lesson.cycleSeconds]);
+  }, [
+    playing,
+    isEffectivelyVisible,
+    slowMo,
+    lesson.cycleSeconds,
+    instanceId,
+    pushFrameToStage,
+  ]);
 
-  const frame = useMemo(
-    () => computeSceneFrame(lesson.id, progress),
-    [lesson.id, progress]
-  );
-
-  const activeBeatIndex = getActiveBeatIndex(lesson, progress);
-  const activeBeat = lesson.beats[activeBeatIndex];
+  const activeBeat = lesson.beats[activeBeatIndex] ?? lesson.beats[0];
 
   const handleJumpBeat = (beatStart: number, beatEnd: number) => {
     triggerLightHaptic(preferences);
-    const target = beatStart + (beatEnd - beatStart) * 0.32;
-    setProgress(Math.min(0.995, target));
-    lastTsRef.current = null;
+    const target = Math.min(0.995, beatStart + (beatEnd - beatStart) * 0.32);
+    progressRef.current = target;
+    pushFrameToStage(target);
   };
 
   const handleTogglePlay = () => {
     triggerLightHaptic(preferences);
-    setPlaying((p) => !p);
+    setPlaying((prev) => {
+      const next = !prev;
+      if (next) {
+        claimActivePlayer(instanceId);
+      } else {
+        releaseActivePlayer(instanceId);
+      }
+      return next;
+    });
   };
 
   const handleToggleSlowMo = () => {
@@ -108,42 +271,49 @@ export function TrainingAnimationPlayer({
 
   const handleStepFrame = (deltaFrames: number) => {
     triggerLightHaptic(preferences);
+    releaseActivePlayer(instanceId);
     setPlaying(false);
-    // 120 virtual frames per cycle for silky inspection of anticipation & follow-through
-    setProgress((prev) => (((prev + deltaFrames / 120) % 1) + 1) % 1);
-    lastTsRef.current = null;
+    const nextP =
+      (((progressRef.current + deltaFrames / 120) % 1) + 1) % 1;
+    progressRef.current = nextP;
+    pushFrameToStage(nextP);
   };
 
   const handleRestart = () => {
     triggerLightHaptic(preferences);
-    setProgress(0);
+    progressRef.current = 0;
+    claimActivePlayer(instanceId);
     setPlaying(true);
-    lastTsRef.current = null;
+    pushFrameToStage(0);
   };
 
   const handleScrubberLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
-    if (w > 20) setScrubberWidth(w);
+    if (w > 20) {
+      scrubberWidthRef.current = w;
+      syncScrubber(progressRef.current);
+    }
   };
 
   const handleScrubPress = (e: GestureResponderEvent) => {
     const locX = e.nativeEvent.locationX;
-    if (typeof locX === 'number' && scrubberWidth > 0) {
+    const w = scrubberWidthRef.current;
+    if (typeof locX === 'number' && w > 0) {
       triggerLightHaptic(preferences);
-      const nextP = Math.max(0, Math.min(0.998, locX / scrubberWidth));
-      setProgress(nextP);
-      lastTsRef.current = null;
+      const nextP = Math.max(0, Math.min(0.998, locX / w));
+      progressRef.current = nextP;
+      pushFrameToStage(nextP);
     }
   };
 
   const badgeColors =
-    frame.badgeWarning?.tone === 'terracotta'
+    badgeWarning?.tone === 'terracotta'
       ? {
           bg: palette.accentTerracottaTint,
           ink: palette.accentTerracottaInk,
           dot: palette.accentTerracotta,
         }
-      : frame.badgeWarning?.tone === 'ochre'
+      : badgeWarning?.tone === 'ochre'
         ? {
             bg: palette.accentOchreTint,
             ink: palette.accentOchreInk,
@@ -157,7 +327,7 @@ export function TrainingAnimationPlayer({
 
   return (
     <View style={styles.container}>
-      {/* Animated 2.5D Stage */}
+      {/* Hardware-Accelerated 2.5D Stage (Canvas 2D on Web/PWA, Split Static/Actor SVG on Native) */}
       <View
         style={[
           styles.stageFrame,
@@ -165,24 +335,38 @@ export function TrainingAnimationPlayer({
           { backgroundColor: isDark ? '#151A17' : '#EFE9DC' },
         ]}
       >
-        <PuppyRig frame={frame} palette={palette} isDark={isDark} />
+        {Platform.OS === 'web' ? (
+          <PuppyCanvasWeb
+            ref={webCanvasRef}
+            initialFrame={initialFrame}
+            palette={palette}
+            isDark={isDark}
+          />
+        ) : (
+          <NativePuppyStage
+            ref={nativeStageRef}
+            initialFrame={initialFrame}
+            palette={palette}
+            isDark={isDark}
+          />
+        )}
 
-        {/* Live Context Chip inside stage top-left */}
-        {frame.badgeWarning && (
+        {badgeWarning && (
           <View
             style={[styles.stagePill, { backgroundColor: badgeColors.bg }]}
+            pointerEvents="none"
           >
             <View
               style={[styles.stageDot, { backgroundColor: badgeColors.dot }]}
             />
             <Text style={[styles.stagePillText, { color: badgeColors.ink }]}>
-              {frame.badgeWarning.text}
+              {badgeWarning.text}
             </Text>
           </View>
         )}
       </View>
 
-      {/* Tap-to-Scrub Timeline Bar */}
+      {/* GPU-Translated Tap-to-Scrub Timeline Bar (Zero Yoga Layout Reflows!) */}
       <Pressable
         onLayout={handleScrubberLayout}
         onPress={handleScrubPress}
@@ -196,12 +380,12 @@ export function TrainingAnimationPlayer({
             { backgroundColor: palette.bgSubtleTrack },
           ]}
         >
-          <View
+          <Animated.View
             style={[
               styles.scrubberFill,
               {
-                width: `${Math.round(progress * 100)}%` as const,
                 backgroundColor: palette.accentForest,
+                transform: [{ translateX: scrubberTranslateX }],
               },
             ]}
           />
@@ -435,6 +619,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   scrubberFill: {
+    width: '100%',
     height: '100%',
     borderRadius: 3,
   },
